@@ -1,0 +1,52 @@
+{
+  "action_result": "/insomnia001/home/bx2244/statevalue/StateValue/experiments/three_action_demo.json",
+  "durations_seconds": [
+    35,
+    40,
+    45,
+    30,
+    45,
+    65,
+    40
+  ],
+  "total_seconds": 300,
+  "slide_titles": [
+    "Tool waits create a cache-placement decision",
+    "StateValue ranks expected recovery savings",
+    "Estimating return probability from waiting gaps",
+    "Native LRU is our reproducible baseline",
+    "What we have built: system architecture",
+    "Profiling: recovery cost across prefix lengths",
+    "Milestones: prototype to policy evaluation"
+  ],
+  "speaker_word_count": 430,
+  "action_trials": 6,
+  "action_requests": 12,
+  "profile_result": "/insomnia001/home/bx2244/statevalue/StateValue/experiments/recovery_cost_profile/results.json",
+  "profile_samples": 120,
+  "wait_profile_result": "/insomnia001/home/bx2244/statevalue/StateValue/experiments/wait_gap_profile/results.json",
+  "wait_gaps": 1224,
+  "pressure_runs": {
+    "probe-no-cpu-01": {
+      "successful_requests": 5,
+      "gpu_capacity_tokens": 9360,
+      "prefix_hit_tokens_delta": 0.0,
+      "retrieved_tokens": null,
+      "prefill_kv_computed_tokens_delta": 20496.0
+    },
+    "probe-cpu-01": {
+      "successful_requests": 5,
+      "gpu_capacity_tokens": 9360,
+      "prefix_hit_tokens_delta": 0.0,
+      "retrieved_tokens": 4096,
+      "prefill_kv_computed_tokens_delta": 16400.0
+    },
+    "probe-large-01": {
+      "successful_requests": 5,
+      "gpu_capacity_tokens": 449376,
+      "prefix_hit_tokens_delta": 4096.0,
+      "retrieved_tokens": 0,
+      "prefill_kv_computed_tokens_delta": 16400.0
+    }
+  }
+}

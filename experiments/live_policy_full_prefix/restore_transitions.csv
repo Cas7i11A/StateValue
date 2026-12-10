@@ -1,0 +1,5 @@
+original_cpu_restore,new_cpu_restore,paired_returns,mean_ttft_change_ms,total_cpu_restore_token_change
+False,False,30,11.486790453394255,0
+False,True,24,25.43569619107681,28736
+True,False,18,-25.68740899571114,-42048
+True,True,120,0.049515406135469675,10080

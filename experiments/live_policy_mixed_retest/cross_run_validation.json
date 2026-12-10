@@ -1,0 +1,11 @@
+{
+  "matched_return_requests": 192,
+  "identical_token_splits": 192,
+  "identical_splits_by_policy": {
+    "lru": 96,
+    "statevalue": 96
+  },
+  "frozen_workloads_match": true,
+  "order_reversed": true,
+  "same_return_lookup_sha256": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393"
+}

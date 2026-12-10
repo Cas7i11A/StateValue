@@ -1,0 +1,23 @@
+{
+  "calibration_source_sessions": 256,
+  "eligible_sessions": 260,
+  "evaluated_sessions": 48,
+  "overlapping_evaluated_sessions": 0,
+  "source_tokens_per_block": 16,
+  "replay_tokens_per_source_block": 2,
+  "prefix_min_tokens": 512,
+  "prefix_cap_tokens": 4096,
+  "arrival_window_s": 10,
+  "exclusions": {
+    "no_eligible_prefix_chain": 15
+  },
+  "observed_gaps": 96,
+  "min_gap_s": 0.221,
+  "median_gap_s": 1.8370000000000002,
+  "max_gap_s": 494.658,
+  "prefix_tokens_capped": 23,
+  "zero_session_overlap": true,
+  "each_policy_each_position_twice": true,
+  "matching_return_paths_across_orders": 288,
+  "observed_gaps_preserved": true
+}

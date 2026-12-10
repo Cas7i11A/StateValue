@@ -44,4 +44,4 @@ CPU-cache runs restored 22,768 tokens across 40 requests each. For those matched
 - Two runs per arm are a repeatability check, not a statistical performance claim. First-use/JIT events are retained in the service logs; no latency samples were discarded.
 - Input length/time scaling, small model, serial serving and synthetic content limit generalization. No original-scale agent task success, exact eviction order, eviction count or transfer-byte measurement is claimed.
 - 25 CPU regression tests passed. Both services were stopped after the experiment; ports 5555/8000 were closed and NVIDIA-SMI reported 0 MiB used.
-- Procedure: [CPU_CACHE_ABLATION.md](../CPU_CACHE_ABLATION.md). Compact results: [cpu_cache_ablation_results.json](cpu_cache_ablation_results.json). Raw artifacts: `runs/cpu_cache_ablation/` (ignored by Git; back up separately).
+- Procedure: [CPU-tier ablation procedure](../docs/baseline.md). Compact results: [cpu_cache_ablation_results.json](cpu_cache_ablation_results.json). Raw artifacts: `runs/cpu_cache_ablation/` (ignored by Git; back up separately).

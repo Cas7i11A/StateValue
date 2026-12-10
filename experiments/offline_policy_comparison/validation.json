@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "runs": 1800,
+  "source_disjoint_folds": true,
+  "all_capacities_enforced": true,
+  "no_eviction_control_passed": true,
+  "deterministic_repeat_aggregates": true,
+  "runtime_hashes_verified": true,
+  "eligible_gaps": 1224,
+  "simulated_requests_per_layout": 1343,
+  "contexts": 119,
+  "cpu_tests_passed": 76
+}

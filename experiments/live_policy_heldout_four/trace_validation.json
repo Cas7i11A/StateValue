@@ -1,0 +1,45 @@
+{
+  "calibration_source_sessions": 256,
+  "prior_evaluation_source_sessions": 738,
+  "eligible_sessions": 292,
+  "evaluated_sessions": 48,
+  "overlapping_evaluated_sessions": 0,
+  "source_tokens_per_block": 16,
+  "replay_tokens_per_source_block": 2,
+  "prefix_min_tokens": 512,
+  "prefix_cap_tokens": 4096,
+  "arrival_window_s": 10,
+  "exclusions": {
+    "no_eligible_prefix_chain": 7
+  },
+  "frozen_mean_waits_match": true,
+  "previous_evaluated_sessions_disjoint": true,
+  "preserved_tool_gaps": 96,
+  "identical_return_token_splits_across_orders": 384,
+  "positions": [
+    {
+      "lru": 2,
+      "statevalue": 1,
+      "fixed_ttl": 2,
+      "mean_duration": 1
+    },
+    {
+      "fixed_ttl": 1,
+      "mean_duration": 2,
+      "statevalue": 2,
+      "lru": 1
+    },
+    {
+      "mean_duration": 2,
+      "fixed_ttl": 1,
+      "statevalue": 2,
+      "lru": 1
+    },
+    {
+      "statevalue": 1,
+      "lru": 2,
+      "fixed_ttl": 2,
+      "mean_duration": 1
+    }
+  ]
+}

@@ -43,5 +43,5 @@ The large control can fit even the cumulative 212,064-token block-rounded alloca
 - TTFT is client-observed, not pure restore time. Replay wall excludes startup and final metrics settling. One short workload and a same-budget repeat do not establish a general performance improvement.
 - Runtime versions: vLLM 0.30.0, LMCache 0.5.5, torch 2.13.0+cu130; Python 3.12.15. All 21 CPU regression tests passed.
 - Raw artifacts: `runs/native_lru_cpu_cache/`; frozen plans: `runs/plans/native-lru-probe-v2.json` and `runs/plans/native-lru-trace-v1.json`. These are ignored by Git and must be backed up separately.
-- Compact machine-readable results: [native_lru_cpu_cache_results.json](native_lru_cpu_cache_results.json). Procedure: [BASELINE.md](../BASELINE.md).
+- Compact machine-readable results: [native_lru_cpu_cache_results.json](native_lru_cpu_cache_results.json). Procedure: [Baseline guide](../docs/baseline.md).
 - After acceptance, both owned services were stopped, ports 5555/8000 were closed, and NVIDIA-SMI reported 0 MiB used.

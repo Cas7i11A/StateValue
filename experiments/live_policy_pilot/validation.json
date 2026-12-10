@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "measurement_trials": 60,
+  "measurement_requests": 240,
+  "excluded_warmup_requests": 48,
+  "all_requests_successful": true,
+  "preemptions": 0,
+  "native_lru_order_unchanged": true,
+  "real_gpu_allocation_ids_verified": true,
+  "fits_control_passed": true,
+  "input_and_source_hashes_verified": true,
+  "measurement_jit_warnings": [],
+  "cpu_cache": "disabled; recovery not applicable",
+  "cpu_tests_passed": 81,
+  "owned_engine_exited": true,
+  "post_run_gpu_memory_mib": 1
+}

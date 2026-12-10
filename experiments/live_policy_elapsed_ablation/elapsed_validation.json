@@ -1,0 +1,6 @@
+{
+  "matched_returns": 192,
+  "original_placement_reproduced": 192,
+  "ablation_changed_token_split": 24,
+  "identical_token_splits_across_orders": true
+}

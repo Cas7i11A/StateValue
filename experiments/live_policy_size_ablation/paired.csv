@@ -1,0 +1,7 @@
+scenario,seed,policy,reference_policy,pair_round,first_policy,ttft_mean_saving_ms,ttft_mean_saving_percent,ttft_p95_saving_ms,latency_mean_saving_ms,gpu_prefix_change_pp
+mixed,42,statevalue_no_size,statevalue,0,statevalue,-6.33178353018593,-8.078036460660401,-38.40292897075415,-4.080805905687157,10.0
+mixed,42,statevalue_no_size,statevalue,1,statevalue_no_size,4.125200524867978,4.989390968605005,-20.693558966740966,4.269335731805768,10.0
+mixed,43,statevalue_no_size,statevalue,0,statevalue_no_size,-6.590874894754961,-8.065091999640446,6.235325010493398,-6.555650004884228,1.40625
+mixed,43,statevalue_no_size,statevalue,1,statevalue,3.6032268981216475,4.079855090472653,0.9645959362387657,-0.03142380592180416,1.40625
+mixed,44,statevalue_no_size,statevalue,0,statevalue,-5.608666142506991,-7.118545017787177,-71.8799652531743,-9.269719288568012,-10.703125
+mixed,44,statevalue_no_size,statevalue,1,statevalue_no_size,-8.535898406989872,-11.545816595038351,-13.806152855977416,-5.0744186955853365,-10.703125

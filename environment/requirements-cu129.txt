@@ -1,0 +1,12 @@
+# Independent of the historical CUDA 13 constraints.
+-c requirements-cu129-working.txt
+# vLLM's PyPI default is cu130; use the official cu129 release asset explicitly.
+vllm @ https://github.com/vllm-project/vllm/releases/download/v0.30.0/vllm-0.30.0%2Bcu129-cp38-abi3-manylinux_2_28_x86_64.whl
+torch==2.13.0+cu129
+flashinfer-python==0.6.18.post1
+numpy==2.2.6
+zstandard==0.25.0
+# Shared constraints required by LMCache 0.5.5.
+protobuf<7
+prometheus-client<=0.24.1
+opentelemetry-api<=1.40.0

@@ -1,4 +1,5 @@
 .venv/
+environment/artifacts/
 .agents/
 .codex/
 .aws/
@@ -20,3 +21,6 @@ runs/
 logs/
 *.log
 .DS_Store
+/freeinference_trace/
+/experiments/*_Profile.zip
+/presentation/StateValue_*.zip

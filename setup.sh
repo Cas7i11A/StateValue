@@ -16,7 +16,7 @@ Usage: bash setup.sh [--dry-run|--check]
   --check    Validate an existing .venv and GPU without installing packages.
 
 Prerequisites: Linux x86_64, uv (tested with 0.13.1), working NVIDIA driver,
-CUDA toolkit 13.0, build tools, curl, tee and coreutils. See DEPLOY.md.
+CUDA toolkit 13.0, build tools, curl, tee and coreutils. See docs/environment.md.
 CUDA_HOME defaults to /usr/local/cuda-13.0; export it when using another path.
 The script never installs system packages, drivers or CUDA, and never replaces .venv.
 EOF
@@ -55,7 +55,7 @@ echo "Setup record: $project_dir/$setup_dir"
 fail() { echo "ERROR: $*" >&2; exit 1; }
 [[ "$(uname -s)" == Linux && "$(uname -m)" == x86_64 ]] || fail 'This manifest targets Linux x86_64.'
 for tool in uv nvidia-smi curl tee mktemp date mkdir c++ make pkg-config; do
-  command -v "$tool" >/dev/null || fail "Missing tool: $tool. See DEPLOY.md."
+  command -v "$tool" >/dev/null || fail "Missing tool: $tool. See docs/environment.md."
 done
 [[ -x "$CUDA_HOME/bin/nvcc" ]] || fail "Missing $CUDA_HOME/bin/nvcc. Install toolkit 13.0 or set CUDA_HOME."
 "$CUDA_HOME/bin/nvcc" --version > "$setup_dir/nvcc.txt"
@@ -88,4 +88,4 @@ uv pip check --python .venv/bin/python
 .venv/bin/python environment/verify_deployment.py
 uv pip freeze --python .venv/bin/python > "$setup_dir/installed-requirements.txt"
 echo 'Environment validation passed. Model serving and KV restoration still need separate checks.'
-echo 'Next: start LMCache, start vLLM, run health, then smoke (see DEPLOY.md).'
+echo 'Next: start LMCache, start vLLM, run health, then smoke (see docs/environment.md).'

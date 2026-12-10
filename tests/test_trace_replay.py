@@ -11,7 +11,7 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from trace_workload import convert_session, extract_segments, load_plan, open_trace
+from statevalue.workloads.trace import convert_session, extract_segments, load_plan, open_trace
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,7 +74,7 @@ class ConversionTest(unittest.TestCase):
             session["arrival_offset_s"] = 0
             session["steps"][0]["gap_after_s"] = -1
             plan.write_text(json.dumps(dict(schema_version=1, sessions=[session])))
-            result = subprocess.run([sys.executable, str(ROOT / "tool_gap_harness.py"),
+            result = subprocess.run([sys.executable, str(ROOT / "scripts/tool_gap_harness.py"),
                                      "--trace-plan", str(plan), "--output", str(output)],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 2)
@@ -99,7 +99,7 @@ class ConversionTest(unittest.TestCase):
             source, output = Path(tmp) / "raw.jsonl", Path(tmp) / "plan.json"
             source.write_text("\n".join(json.dumps(s) for s in [
                 raw_session("late", 2000), {}, raw_session("early", 1000)]))
-            result = subprocess.run([sys.executable, str(ROOT / "trace_workload.py"),
+            result = subprocess.run([sys.executable, str(ROOT / "scripts/trace_workload.py"),
                                      str(source), "--output", str(output), "--max-sessions", "1"],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -149,7 +149,7 @@ class ReplayTest(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 out = Path(tmp) / "run"
-                command = [sys.executable, str(ROOT / "tool_gap_harness.py"),
+                command = [sys.executable, str(ROOT / "scripts/tool_gap_harness.py"),
                            "--base-url", f"http://127.0.0.1:{server.server_port}",
                            "--clients", "1", "--rounds", "2", "--gap-seconds", "0",
                            "--output", str(out)]

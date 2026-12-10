@@ -117,7 +117,7 @@ def main():
     try:
         plan = None
         if args.trace_plan:
-            from trace_workload import file_sha256, load_plan
+            from statevalue.workloads.trace import file_sha256, load_plan
             plan = load_plan(args.trace_plan)
     except (ImportError, OSError, ValueError) as exc:
         parser.error(f"Cannot read replay plan: {exc}")

@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from baseline_run import acceptance, delta, metric_values, retrieved_tokens
-from baseline_workload import BASELINE, common_prefix, load_workload, prepare_probe, prepare_trace
-from baseline_compare import compare
-from tool_gap_harness import stream_request
+from statevalue.baselines.runner import acceptance, delta, metric_values, retrieved_tokens
+from statevalue.baselines.workload import BASELINE, common_prefix, load_workload, prepare_probe, prepare_trace
+from statevalue.baselines.compare import compare
+from statevalue.workloads.replay import stream_request
 
 
 def plan():

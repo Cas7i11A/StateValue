@@ -16,11 +16,12 @@ import threading
 import time
 import urllib.request
 
-from baseline_workload import BASELINE, CPU_BYTES, load_workload
-from tool_gap_harness import percentile, stream_request
-from trace_workload import file_sha256
+from statevalue.baselines.workload import BASELINE, CPU_BYTES, load_workload
+from statevalue.workloads.replay import percentile, stream_request
+from statevalue.workloads.trace import file_sha256
+from statevalue.paths import PROJECT_ROOT, runtime_sources, snapshot_sources
 
-ROOT = Path(__file__).resolve().parent
+ROOT = PROJECT_ROOT
 URL = "http://127.0.0.1:8000"
 METRICS = ("vllm:num_preemptions_total", "vllm:prefix_cache_hits_total",
            "vllm:external_prefix_cache_hits_total", "vllm:kv_cache_usage_perc",
@@ -68,10 +69,11 @@ def port_busy(port):
 
 class Services:
     """Own only the processes started here; never stop a preexisting service."""
-    def __init__(self, out, kv_bytes, revision, cpu_cache="lmcache"):
+    def __init__(self, out, kv_bytes, revision, cpu_cache="lmcache", extra_env=None):
         self.out, self.kv_bytes, self.revision = out, kv_bytes, revision
         self.cpu_cache = cpu_cache
         self.processes = []
+        self.extra_env = extra_env or {}
 
     def launch(self, name):
         env = dict(os.environ, STATEVALUE_DIR=str(ROOT),
@@ -80,6 +82,7 @@ class Services:
                    STATEVALUE_MODEL_REVISION=self.revision,
                    STATEVALUE_CPU_CACHE=self.cpu_cache,
                    PYTHONUNBUFFERED="1")
+        env.update(self.extra_env)
         proc = subprocess.Popen(["bash", str(ROOT / "statevalue.sh"), name], env=env,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
                                 start_new_session=True)
@@ -244,7 +247,7 @@ def replay(plan, out, services, clients, time_scale, socket_timeout):
 
 
 def provenance():
-    files = ("statevalue.sh", "baseline_run.py", "baseline_workload.py", "tool_gap_harness.py", "trace_workload.py")
+    files = runtime_sources()
     record = dict(source_sha256={name: file_sha256(ROOT / name) for name in files})
     for key, command in (("commit", ["git", "rev-parse", "HEAD"]),
                          ("working_tree_status", ["git", "status", "--short"])):
@@ -311,8 +314,7 @@ def main():
     (out / "services").mkdir()
     shutil.copyfile(args.plan, out / "workload.json")
     (out / "source").mkdir()
-    for name in provenance()["source_sha256"]:
-        shutil.copyfile(ROOT / name, out / "source" / name)
+    snapshot_sources(out / "source", provenance()["source_sha256"])
     enabled = args.cpu_cache == "lmcache"
     baseline = BASELINE if enabled else "native_lru_no_cpu_cache"
     config = dict(baseline=baseline, workload_sha256=file_sha256(args.plan), seed=plan["seed"],

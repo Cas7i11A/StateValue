@@ -1,0 +1,490 @@
+"""Matched live GPU comparison of idle prefix retention policies."""
+import argparse
+import csv
+import fcntl
+import json
+import math
+from pathlib import Path
+import statistics
+import time
+import traceback
+import random
+import heapq
+
+from statevalue.baselines.workload import synthetic_tokens, digest
+
+from statevalue.cache.live_priority import LivePriority, FULL_PREFIX_POLICY, FULL_PREFIX_RESTORE_BONUS_MS
+from statevalue.cache.cpu_tier import CpuTier, split_cached_tokens
+from statevalue.cache.actions import l1_state
+from statevalue.paths import PROJECT_ROOT, runtime_sources, snapshot_sources
+from statevalue.policies.baselines import BASELINE_POLICIES, fit_mean_waits
+from statevalue.policies.statevalue import RecoveryCosts, fit, nonnegative, training_rows
+from statevalue.demos.live_recovery import run_sweep, TOKEN_COUNTS, PREFIX_TOKENS
+from statevalue.workloads.live_trace import make_trace_workloads
+from statevalue.workloads.trace import file_sha256
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2) + "\n")
+
+
+def run(args):
+    print("Importing torch and vLLM for the live pilot", flush=True)
+    import torch
+    from vllm import LLM, SamplingParams
+    from vllm.sampling_params import RequestOutputKind
+    if args.output.exists():
+        raise ValueError("Choose a fresh output directory")
+    source = json.loads(args.plan.read_text())
+    model = json.loads(args.return_model.read_text())
+    costs = RecoveryCosts(json.loads(args.costs.read_text()))
+    names = runtime_sources()
+    cpu_enabled = args.cpu_cache == "lmcache"
+    policies = args.policies
+    mean_waits = None
+    inputs = [args.plan, args.return_model, args.costs]
+    calibration = None
+    if args.mean_waits_from:
+        calibrated = json.loads(args.mean_waits_from.read_text())
+        mean_waits = calibrated.get("mean_waits")
+        if not isinstance(mean_waits, dict) or not isinstance(mean_waits.get("by_tool_s"), dict):
+            raise ValueError("Expected a previous run config with fitted mean waits")
+        nonnegative(mean_waits.get("pooled_s"), "pooled mean wait")
+        for value in mean_waits["by_tool_s"].values():
+            nonnegative(value, "tool mean wait")
+        if args.heldout_trace:
+            source_hash = file_sha256(args.calibration_exclude)
+            if source_hash not in calibrated.get("inputs", {}).values():
+                raise ValueError("Frozen mean waits config does not include the excluded calibration file")
+        inputs.append(args.mean_waits_from)
+    calibration_paths = sorted(set((args.duration_trace or []) + (args.calibration_trace or [])))
+    if calibration_paths:
+        rows, _ = training_rows(calibration_paths)
+        if not rows:
+            raise ValueError("No eligible completed gaps for calibration")
+        if args.calibration_trace:
+            model = fit(rows, horizon_s=model["horizon_s"])
+        if "mean_duration" in policies:
+            mean_waits = fit_mean_waits(rows)
+        calibration = dict(gaps=len(rows), sessions=len({r["session_id"] for r in rows}),
+                           refit_return_model=bool(args.calibration_trace))
+        inputs.extend(calibration_paths)
+    trace_audit = None
+    if args.recovery_sweep:
+        workloads = []
+    elif args.heldout_trace:
+        workloads, trace_audit = make_trace_workloads(
+            source, args.heldout_trace, args.calibration_exclude, args.seeds, costs.lengths[0], costs.lengths[-1],
+            args.evaluation_exclude)
+        inputs.extend((args.heldout_trace, args.calibration_exclude, *args.evaluation_exclude))
+    else:
+        workloads = [make_workload(source, seed, mix) for seed in args.seeds for mix in args.mixes]
+    args.output.mkdir(parents=True)
+    write_json(args.output / "workloads.json", workloads)
+    config = dict(kind="live_gpu_interleaved_policy_comparison", cpu_budget_bytes=4 * 2**30 if cpu_enabled else 0,
+                  cpu_cache_mode=args.cpu_cache, policies=policies,
+                  reference_policy=args.reference_policy,
+                  full_prefix_restore_bonus_ms=FULL_PREFIX_RESTORE_BONUS_MS if FULL_PREFIX_POLICY in policies else None,
+                  fixed_ttl_s=args.fixed_ttl, mean_waits=mean_waits, calibration=calibration,
+                  policy_clock=args.policy_clock, functional_checks=args.functional_checks,
+                  cpu_admission="common LMCache write-through; offload reuses confirmed resident CPU copies" if cpu_enabled else "disabled",
+                  baseline="vLLM native block LRU; order unchanged; common instrumentation",
+                  method="StateValue uses return probability times recovery saving, divided by prefix MiB. The no-size variant omits the divisor. The fixed probability variant looks up age zero. Only zero-reference blocks are reordered.",
+                  gpu_kv_bytes=args.gpu_bytes, repeats=args.repeats, excluded_warmup_rounds=args.warmups,
+                  model=source["model"], output_tokens=32, dtype="half", seed=42,
+                  inference_mode="vLLM synchronous in-process engine; eager execution; one request at a time",
+                  timing="request path through first token and finished output, including TTL expiry before submission",
+                  workload="16 independent synthetic sessions; uniform4096 or balanced512/1024/2048/4096 prefixes; synthetic tool labels and return ordering",
+                  scenarios=list(dict.fromkeys(w["mix"] for w in workloads)), arm_order=args.arm_order, workload_seeds=args.seeds,
+                  trace_audit=trace_audit,
+                  measurement_pairs_per_workload=2 if args.arm_order == "counterbalanced" else 1, sessions_per_workload=16, requests_per_session=3,
+                  workload_sha256=digest(workloads),
+                  ordering=("Synthetic event timestamps set the policy clock. Requests start and finish at the same logical "
+                            "timestamp; CUDA inference is timed in real time. All primes occur at logical time zero."
+                            if args.policy_clock == "logical" else
+                            "Synthetic timestamps set order; the policy uses elapsed wall time."),
+                  inputs={str(p): file_sha256(p) for p in inputs},
+                  sources={n: file_sha256(PROJECT_ROOT / n) for n in names},
+                  gpu=torch.cuda.get_device_name(0), torch=torch.__version__)
+    if args.recovery_sweep:
+        config.update(kind="live_partial_cpu_recovery_sweep", target_cpu_tokens=TOKEN_COUNTS,
+                      recovery_prefix_tokens=PREFIX_TOKENS, repeats=args.sweep_repeats,
+                      workload="One cold 4096-token prime and one return with a 16-token suffix per trial",
+                      method="Invalidate an exact suffix of idle GPU prefix blocks after confirming complete CPU storage",
+                      ordering="Rotate restore token counts by round and pair each with the full GPU control",
+                      policies=["lru"], reference_policy=None, sessions_per_workload=1, requests_per_session=2,
+                      excluded_warmup_rounds=args.sweep_warmups)
+    if trace_audit:
+        config.update(workload="Held-out FreeInference tool chains with synthetic token IDs and a stable shared prefix per session",
+                      ordering="Observed end-to-next-start gaps set the logical clock. Session starts are spread within ten seconds. "
+                               "Inference takes zero logical time and TTFT is measured in real GPU wall time.")
+    write_json(args.output / "config.json", config)
+    if args.calibration_trace:
+        write_json(args.output / "fitted-return-model.json", model)
+    snapshot_sources(args.output / "source", names)
+    rows, trial_records, llm, controller, tier = [], [], None, None, None
+    try:
+        extra = {}
+        if cpu_enabled:
+            tier = CpuTier(args.output, args.gpu_bytes, source["model"]["revision"])
+            tier.start()
+            extra["kv_transfer_config"] = {
+                "kv_connector": "LMCacheMPConnector",
+                "kv_connector_module_path": "lmcache.integration.vllm.lmcache_mp_connector",
+                "kv_role": "kv_both", "kv_connector_extra_config": {
+                    "lmcache.mp.host": "127.0.0.1", "lmcache.mp.port": 5555}}
+        print("Loading real GPU model", flush=True)
+        llm = LLM(model=source["model"]["name"], revision=source["model"]["revision"],
+                  tokenizer_revision=source["model"]["revision"], dtype="half", tensor_parallel_size=1,
+                  enable_prefix_caching=True, block_size=16, max_model_len=8192,
+                  kv_cache_memory_bytes=args.gpu_bytes, max_num_seqs=1,
+                  max_num_batched_tokens=8192, enforce_eager=True, disable_log_stats=False,
+                  safetensors_load_strategy="eager", seed=42, **extra)
+        engine = llm.llm_engine
+        core = engine.engine_core.engine_core
+        scheduler = core.scheduler
+        logical_time = 0.0
+        clock = (lambda: logical_time) if args.policy_clock == "logical" else time.monotonic
+        controller = LivePriority(scheduler, model, costs, ttl_s=args.fixed_ttl,
+                                  mean_waits=mean_waits, clock=clock)
+        pool = controller.pool
+        if pool.hash_block_size != 16:
+            raise RuntimeError("Pilot requires 16-token blocks")
+        config.update(actual_blocks=pool.num_gpu_blocks,
+                      usable_gpu_capacity_tokens=(pool.num_gpu_blocks - 1) * 16)
+        usable = config["usable_gpu_capacity_tokens"]
+        if usable < 4096 + 64:
+            raise RuntimeError("Largest request does not fit")
+        write_json(args.output / "config.json", config)
+        params = SamplingParams(temperature=0, max_tokens=32, min_tokens=32,
+                                ignore_eos=True, seed=42, output_kind=RequestOutputKind.DELTA,
+                                extra_args={"kv_transfer_params": {"cached_token_stats": True}} if cpu_enabled else None)
+
+        def request(tokens, label, context_key, confirm_prefix, timing=None):
+            offset = len(controller.records)
+            hook_before, policy_before = controller.hook_ms, controller.policy_ms
+            cpu_before = tier.begin() if tier is not None else None
+            torch.cuda.reset_peak_memory_stats()
+            started = time.perf_counter()
+            if timing is not None:
+                timing.start(started)
+            expired_blocks = controller.expire_idle_prefixes()
+            engine.add_request(label, {"prompt_token_ids": tokens}, params)
+            submitted = time.perf_counter()
+            first, generated, cached, preemptions, transfer = None, [], None, None, None
+            first_step_s = None
+            steps_to_first = 0
+            while engine.has_unfinished_requests():
+                step_outputs = engine.step()
+                if first is None:
+                    steps_to_first += 1
+                    if first_step_s is None:
+                        first_step_s = time.perf_counter() - submitted
+                for output in step_outputs:
+                    if output.request_id != label:
+                        raise RuntimeError("Unexpected request in exclusive engine")
+                    for completion in output.outputs:
+                        if completion.token_ids and first is None:
+                            first = time.perf_counter() - started
+                        generated.extend(completion.token_ids)
+                    if output.num_cached_tokens is not None:
+                        cached = output.num_cached_tokens
+                    if output.metrics is not None:
+                        preemptions = output.metrics.num_preemptions
+                    if output.kv_transfer_params is not None:
+                        transfer = output.kv_transfer_params
+            torch.cuda.synchronize()
+            elapsed = time.perf_counter() - started
+            # In-process engines need an explicit empty step to deliver finished
+            # IDs to the worker and drain deferred block frees between trials.
+            settle_start = time.perf_counter()
+            deadline = time.monotonic() + 60
+            while scheduler.has_requests() and time.monotonic() < deadline:
+                engine.step()
+                time.sleep(.001)
+            if scheduler.has_requests():
+                raise RuntimeError("Owned engine did not settle after completion")
+            if first is None or cached is None or len(generated) != 32 or preemptions is None:
+                raise RuntimeError(f"Missing timing/cache/output evidence: first={first}, cached={cached}, n={len(generated)}, preemptions={preemptions}")
+            cpu_fields = dict(cpu_restore_tokens=None, cpu_restore_status="not_applicable_cpu_budget_zero",
+                              cpu_store_tokens=None, cpu_store_server_ms=None, cpu_restore_server_ms=None,
+                              cpu_drain_ms=None, cpu_resident_bytes=None, cpu_resident_objects=None,
+                              storage_inclusive_latency_ms=None)
+            gpu = cached
+            if tier is not None:
+                gpu, cpu = split_cached_tokens(cached, transfer)
+                stats, status, cpu_log = tier.complete(cpu_before[0])
+                if stats["restore_tokens"] != cpu:
+                    raise RuntimeError(f"CPU restore counter/log mismatch: {cpu} vs {stats}")
+                prefix_length = len(controller.contexts[context_key]["tokens"])
+                if confirm_prefix:
+                    if stats["store_tokens"] < prefix_length:
+                        raise RuntimeError("CPU storage of the full independent prefix is not confirmed")
+                    controller.contexts[context_key]["cpu_copy"] = True
+                l1 = l1_state(status)
+                cpu_fields.update(cpu_restore_tokens=cpu, cpu_restore_status="verified_connector_and_server_log",
+                                  cpu_store_tokens=stats["store_tokens"], cpu_store_server_ms=stats["store_server_ms"],
+                                  cpu_restore_server_ms=stats["restore_server_ms"],
+                                  cpu_drain_ms=(time.perf_counter() - settle_start) * 1000,
+                                  cpu_resident_bytes=l1["memory_used_bytes"],
+                                  cpu_resident_objects=l1["total_object_count"],
+                                  storage_inclusive_latency_ms=(time.perf_counter() - started) * 1000)
+                (args.output / "cpu-requests").mkdir(exist_ok=True)
+                (args.output / "cpu-requests" / (label + ".log")).write_text(cpu_log)
+            timing_fields = timing.metrics() if timing is not None else {}
+            allocations = controller.records[offset:]
+            evicted = [b for record in allocations for b in record["selected"] if b["cached"]]
+            return dict(label=label, prompt_tokens=len(tokens), output_tokens=len(generated),
+                        ttft_ms=first * 1000, latency_ms=elapsed * 1000,
+                        submit_ms=(submitted-started)*1000, first_step_ms=first_step_s*1000,
+                        steps_to_first_token=steps_to_first,
+                        gpu_hit_tokens=gpu, total_cached_tokens=cached,
+                        computed_prefill_tokens=len(tokens) - cached, **cpu_fields, **timing_fields,
+                        preemptions=preemptions, ttl_expired_blocks=expired_blocks, evicted_cached_blocks=len(evicted)+expired_blocks,
+                        evicted_prefix_blocks=sum(b["context"] is not None for b in evicted)+expired_blocks,
+                        hook_ms=controller.hook_ms - hook_before,
+                        decision_ms=controller.policy_ms - policy_before,
+                        cached_gpu_bytes=sum(b.block_hash is not None for b in pool.blocks) * 16 * costs.model["kv_bytes_per_token"],
+                        torch_allocated_bytes=torch.cuda.memory_allocated(),
+                        torch_reserved_bytes=torch.cuda.memory_reserved(),
+                        torch_peak_allocated_bytes=torch.cuda.max_memory_allocated(),
+                        torch_peak_reserved_bytes=torch.cuda.max_memory_reserved())
+
+        if args.recovery_sweep:
+            summary = run_sweep(args, source, engine, controller, tier, request)
+            write_json(args.output / "summary.json", summary)
+            return summary
+
+        if args.functional_checks:
+            checks_workload = make_workload(source, args.seeds[0], "uniform")
+            contexts = dict(list(checks_workload["contexts"].items())[:3])
+            keys = list(contexts)
+            suffix, after_suffix = [event["suffix"] for event in checks_workload["events"] if event["turn"]][:2]
+            checks = {}
+            original_waits = controller.mean_waits
+            try:
+                for policy in ("fixed_ttl", "mean_duration"):
+                    if not engine.reset_prefix_cache():
+                        raise RuntimeError("Functional check cold reset refused")
+                    tier.clear()
+                    if policy == "mean_duration":
+                        contexts = {key: dict(context, tool_type="fast" if i == 0 else "slow")
+                                    for i, (key, context) in enumerate(contexts.items())}
+                        controller.mean_waits = {"pooled_s": 10, "by_tool_s": {"fast": 1, "slow": 20}}
+                    logical_time = 0.0
+                    controller.reset(policy, contexts)
+                    a = keys[0]
+                    prime = request(contexts[a]["tokens"], f"check-{policy}-prime", a, True)
+                    if prime["total_cached_tokens"]:
+                        raise RuntimeError("Unexpected functional primer hit")
+                    if policy == "fixed_ttl":
+                        logical_time = args.fixed_ttl / 2
+                        before = request(contexts[a]["tokens"] + suffix, "check-ttl-before", a, False)
+                        logical_time += args.fixed_ttl + 1
+                        after = request(contexts[a]["tokens"] + after_suffix, "check-ttl-after", a, False)
+                        n = len(contexts[a]["tokens"])
+                        if (before["gpu_hit_tokens"] != n or after["gpu_hit_tokens"] != 0
+                                or after["cpu_restore_tokens"] != n or after["ttl_expired_blocks"] != n // 16):
+                            raise RuntimeError("Fixed TTL did not produce the expected GPU and CPU hits")
+                        checks[policy] = dict(before=before, after=after)
+                    else:
+                        for i, key in enumerate(keys[1:], 1):
+                            logical_time = i
+                            request(contexts[key]["tokens"], f"check-mean-prime-{i}", key, True)
+                        victims = [b["context"] for r in controller.records for b in r["selected"]
+                                   if b["cached"] and b["context"] is not None]
+                        if not victims or set(victims) != {keys[1]}:
+                            raise RuntimeError(f"Mean duration selected unexpected victims: {set(victims)}")
+                        logical_time += 1
+                        hit = request(contexts[a]["tokens"] + suffix, "check-mean-fast-return", a, False)
+                        logical_time += 1
+                        restored = request(contexts[keys[1]]["tokens"] + suffix, "check-mean-slow-return", keys[1], False)
+                        if hit["gpu_hit_tokens"] != len(contexts[a]["tokens"]) or not restored["cpu_restore_tokens"]:
+                            raise RuntimeError("Mean duration did not produce expected recovery paths")
+                        checks[policy] = dict(victim_blocks=len(victims), fast=hit, slow=restored)
+            finally:
+                controller.mean_waits = original_waits
+            write_json(args.output / "functional-checks.json", dict(passed=True, checks=checks))
+            print("FUNCTIONAL_CHECKS_PASSED", flush=True)
+
+        for stage, selected in (("warmup", workloads[:1]), ("measurement", workloads)):
+            print(f"STAGE_BEGIN {stage}", flush=True)
+            for workload, pair_round, arms in replay_pairs(selected, policies, args.arm_order, stage):
+                for policy in arms:
+                    if not engine.reset_prefix_cache():
+                        raise RuntimeError("Cold reset refused")
+                    tier.clear()
+                    logical_time = 0.0
+                    controller.reset(policy, workload["contexts"])
+                    trial = dict(stage=stage, seed=workload["seed"], scenario=workload["mix"], policy=policy,
+                                 pair_round=pair_round, first_policy=arms[0])
+                    started = time.perf_counter()
+                    samples = []
+                    for position, event in enumerate(workload["events"]):
+                        logical_time = event["order_time_s"]
+                        key, turn = event["context"], event["turn"]
+                        context = workload["contexts"][key]
+                        tokens = context["tokens"] + (event["suffix"] if turn else [])
+                        label = f"{stage}-{workload['seed']}-{workload['mix']}-{pair_round}-{policy}-{position}"
+                        if "tool_type_after" in event:
+                            controller.contexts[key]["tool_type_after"] = event["tool_type_after"]
+                        result = request(tokens, label, key, turn == 0)
+                        if result["preemptions"] != 0:
+                            raise RuntimeError("Active preemption invalidates the serial workload")
+                        if turn == 0 and result["total_cached_tokens"] != 0:
+                            raise RuntimeError("Cold independent prefix unexpectedly hit")
+                        if turn and result["total_cached_tokens"] != len(context["tokens"]):
+                            raise RuntimeError("Confirmed CPU copy did not cover returning prefix")
+                        result.update(**trial, context=key, turn=turn, role="prime" if turn == 0 else "return",
+                                      prefix_tokens=len(context["tokens"]), sequence=position,
+                                      synthetic_order_time_s=event["order_time_s"])
+                        samples.append(result)
+                        rows.append(result)
+                        # Persist every completed request without repeatedly rewriting allocation telemetry.
+                        with (args.output / "requests.csv").open("a") as stream:
+                            writer = csv.DictWriter(stream, fieldnames=list(result))
+                            if len(rows) == 1:
+                                writer.writeheader()
+                            writer.writerow(result)
+                        if position % 12 == 11:
+                            print(f"PROGRESS {stage} seed={workload['seed']} {workload['mix']} {policy} {position+1}/48", flush=True)
+                    trial.update(wall_ms=(time.perf_counter()-started)*1000,
+                                 residency=controller.residency(), allocations=list(controller.records))
+                    trial_records.append(trial)
+                    write_json(args.output / "trials.json", trial_records)
+                    returns = [r for r in samples if r["role"] == "return"]
+                    print(f"DONE {stage} seed={workload['seed']} {workload['mix']} round={pair_round} {policy}: mean return TTFT={statistics.mean(r['ttft_ms'] for r in returns):.2f}ms", flush=True)
+        measurement_replays = len(workloads) * len(policies) * config["measurement_pairs_per_workload"]
+        expected = measurement_replays * 48
+        if sum(r["stage"] == "measurement" for r in rows) != expected:
+            raise RuntimeError("Incomplete workload")
+        summary = dict(passed=True, completed_requests=len(rows), measurement_requests=expected,
+                       excluded_warmup_requests=len(rows)-expected, measurement_replays=measurement_replays,
+                       checks="cold primes; exact GPU+CPU prefix accounting; CPU server restore logs; 32 generated tokens; zero preemptions")
+        write_json(args.output / "summary.json", summary)
+        return summary
+    except Exception as exc:
+        write_json(args.output / "summary.json", dict(passed=False, error=f"{type(exc).__name__}: {exc}", completed_requests=len(rows)))
+        (args.output / "error.txt").write_text(traceback.format_exc())
+        raise
+    finally:
+        if controller is not None:
+            controller.close()
+        if llm is not None:
+            llm.llm_engine.engine_core.shutdown()
+        if tier is not None:
+            tier.close()
+
+
+def make_workload(source, seed, mix):
+    """Freeze synthetic arrival ordering independently of policy outcomes."""
+    bank = sorted({t for prompt in source["prompts"].values() for t in prompt})
+    rng = random.Random(seed)
+    lengths = [4096]*16 if mix == "uniform" else [512, 1024, 2048, 4096]*4
+    # Separate streams keep ordering and tool assignments identical across mixes.
+    random.Random(seed + 1000).shuffle(lengths)
+    tools = ["*Search"]*8 + ["*Wait/Poll"]*8
+    rng.shuffle(tools)
+    contexts = {f"s{i:02d}": dict(tokens=synthetic_tokens(f"session:{i}", lengths[i], seed, bank), tool_type=tools[i]) for i in range(16)}
+    events = [dict(context=key, turn=0, suffix=[], order_time_s=0.) for key in contexts]
+    queue = []
+    for i, key in enumerate(contexts):
+        # Controlled correlation with tool category; not measured tool execution.
+        scale = 2. if tools[i] == "*Search" else 20.
+        heapq.heappush(queue, (rng.lognormvariate(math.log(scale), 1.), key, 1))
+    while queue:
+        when, key, turn = heapq.heappop(queue)
+        events.append(dict(context=key, turn=turn, order_time_s=when,
+                           suffix=synthetic_tokens(f"suffix:{key}:{turn}", 16, seed, bank)))
+        if turn == 1:
+            scale = 2. if contexts[key]["tool_type"] == "*Search" else 20.
+            heapq.heappush(queue, (when+rng.lognormvariate(math.log(scale), 1.), key, 2))
+    return dict(seed=seed, mix=mix, contexts=contexts, events=events)
+
+
+def replay_pairs(workloads, policies, order, stage):
+    for index, workload in enumerate(workloads):
+        forward = tuple(policies)
+        if order == "counterbalanced":
+            if len(forward) == 2:
+                first = forward if index % 2 == 0 else forward[::-1]
+            else:
+                rotation = index % len(forward)
+                first = forward[rotation:] + forward[:rotation]
+            yield workload, 0, first
+            if stage == "measurement":
+                yield workload, 1, first[::-1]
+        elif order == "listed":
+            yield workload, 0, forward
+        elif len(policies) == 2:
+            yield workload, 0, forward if index % 2 == 0 else forward[::-1]
+        else:
+            seed_index = next(i for i, seed in enumerate(dict.fromkeys(w["seed"] for w in workloads))
+                              if seed == workload["seed"])
+            rotation = (seed_index + (workload["mix"] == "mixed")) % len(policies)
+            yield workload, 0, forward[rotation:] + forward[:rotation]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--plan", type=Path, default=PROJECT_ROOT / "runs/plans/native-lru-probe-v2.json")
+    parser.add_argument("--return-model", type=Path, default=PROJECT_ROOT / "experiments/statevalue_policy/return_model.json")
+    parser.add_argument("--costs", type=Path, default=PROJECT_ROOT / "experiments/recovery_cost_profile/results.json")
+    parser.add_argument("--gpu-bytes", type=int, default=256 * 2**20)
+    parser.add_argument("--seeds", type=int, nargs="+", default=[42,43,44])
+    parser.add_argument("--mixes", nargs="+", choices=("uniform", "mixed"), default=["uniform", "mixed"])
+    parser.add_argument("--arm-order", choices=("rotate", "listed", "counterbalanced"), default="rotate")
+    parser.add_argument("--policies", nargs="+", choices=("lru", "statevalue", "statevalue_no_size", "statevalue_fixed_probability", FULL_PREFIX_POLICY, *BASELINE_POLICIES),
+                        default=["lru", "statevalue"])
+    parser.add_argument("--reference-policy", choices=("lru", "statevalue"), default="lru")
+    parser.add_argument("--fixed-ttl", type=float, default=10, help="Idle GPU expiration window in seconds")
+    parser.add_argument("--duration-trace", type=Path, nargs="+", help="Calibration trace for mean_duration")
+    parser.add_argument("--mean-waits-from", type=Path, help="Reuse fitted mean waits from a prior run config")
+    parser.add_argument("--calibration-trace", type=Path, nargs="+",
+                        help="Refit StateValue and mean durations on these calibration inputs")
+    parser.add_argument("--heldout-trace", type=Path, help="Held-out FreeInference session file")
+    parser.add_argument("--calibration-exclude", type=Path, help="Calibration source file for session overlap exclusion")
+    parser.add_argument("--evaluation-exclude", type=Path, nargs="+", default=(),
+                        help="Prior evaluation source files whose session IDs should be excluded")
+    parser.add_argument("--policy-clock", choices=("logical", "wall"), default="wall")
+    parser.add_argument("--functional-checks", action="store_true")
+    parser.add_argument("--recovery-sweep", action="store_true")
+    parser.add_argument("--sweep-repeats", type=int, default=14)
+    parser.add_argument("--sweep-warmups", type=int, default=2)
+    args = parser.parse_args()
+    if args.recovery_sweep and (args.sweep_repeats < 1 or args.sweep_warmups < 0
+                                or args.heldout_trace or args.functional_checks):
+        parser.error("Recovery sweep requires positive measurement rounds and no other workload mode")
+    if (len(set(args.policies)) != len(args.policies) or len(args.policies) < 2
+            or not {"statevalue", args.reference_policy} <= set(args.policies)):
+        parser.error("Choose at least two unique policies including StateValue and the reference")
+    if args.heldout_trace and (args.policy_clock != "logical" or not args.calibration_exclude
+                              or args.calibration_trace or args.duration_trace or args.functional_checks):
+        parser.error("Held-out replay requires a logical clock, frozen model, and --calibration-exclude")
+    if args.heldout_trace and args.heldout_trace.resolve() == args.calibration_exclude.resolve():
+        parser.error("Use separate held-out and calibration files")
+    if len(set(args.mixes)) != len(args.mixes):
+        parser.error("Choose unique workload mixes")
+    if len(set(args.seeds)) != len(args.seeds):
+        parser.error("Choose unique workload seeds")
+    if "mean_duration" in args.policies and not (args.duration_trace or args.calibration_trace or args.mean_waits_from):
+        parser.error("Supply a calibration source or --mean-waits-from for mean_duration")
+    if sum(bool(option) for option in (args.duration_trace, args.calibration_trace, args.mean_waits_from)) > 1:
+        parser.error("Use one calibration input option")
+    if args.functional_checks and (args.policy_clock != "logical" or args.fixed_ttl <= 0
+                                   or args.gpu_bytes != 256 * 2**20):
+        parser.error("Functional checks require a logical clock, positive TTL, and 256 MiB GPU KV")
+    try:
+        nonnegative(args.fixed_ttl, "fixed_ttl")
+    except ValueError as exc:
+        parser.error(str(exc))
+    args.cpu_cache, args.repeats, args.warmups = "lmcache", len(args.seeds), 1
+    (PROJECT_ROOT / ".cache").mkdir(exist_ok=True)
+    with (PROJECT_ROOT / ".cache/live-policy.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        run(args)
+
+if __name__ == "__main__":
+    main()

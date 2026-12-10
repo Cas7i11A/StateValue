@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from cpu_cache_compare import compare, paired_effect
+from statevalue.baselines.cpu_compare import compare, paired_effect
 
 
 class CPUComparisonTest(unittest.TestCase):

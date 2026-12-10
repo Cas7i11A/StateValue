@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 import statistics
 
-from baseline_compare import read_run
-from tool_gap_harness import percentile
+from statevalue.baselines.compare import read_run
+from statevalue.workloads.replay import percentile
 
 
 def request_rows(run):

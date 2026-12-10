@@ -5,7 +5,7 @@
 set -euo pipefail
 
 action="${1:-help}"
-project_dir="${STATEVALUE_DIR:-$HOME/statevalue}"
+project_dir="${STATEVALUE_DIR:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)}"
 
 usage() {
   cat <<'EOF'
@@ -21,7 +21,7 @@ Wait for LMCache to start before starting vLLM.
 Run health until it reports HTTP 200 before running experiments.
 Stop vLLM with Ctrl+C, then stop LMCache with Ctrl+C.
 Finally stop the VM in GCP; closing SSH does not stop the VM.
-Smoke uses the existing tool_gap_harness.py; it is not included here.
+Smoke uses scripts/tool_gap_harness.py.
 LMCache and vLLM output is shown in the terminal and saved under logs/.
 Override the project directory with STATEVALUE_DIR if needed.
 Set STATEVALUE_KV_CACHE_BYTES to bound the vLLM KV pool (e.g. 268435456).
@@ -81,6 +81,7 @@ case "$action" in
     exec lmcache server \
       --host 127.0.0.1 \
       --port 5555 \
+      --http-host 127.0.0.1 \
       --l1-size-gb 4 \
       --eviction-policy LRU \
       --chunk-size 16
@@ -129,12 +130,9 @@ case "$action" in
     ;;
   smoke)
     check_health
-    harness=tool_gap_harness.py
-    if [[ ! -f "$harness" && -f harness/tool_gap_harness.py ]]; then
-      harness=harness/tool_gap_harness.py
-    fi
+    harness=scripts/tool_gap_harness.py
     if [[ ! -f "$harness" ]]; then
-      echo 'Missing tool_gap_harness.py in project root or harness/.' >&2
+      echo 'Missing scripts/tool_gap_harness.py in the project directory.' >&2
       exit 1
     fi
     mkdir -p runs

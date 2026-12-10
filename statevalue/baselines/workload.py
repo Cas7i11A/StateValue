@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 
-from trace_workload import extract_segments, file_sha256, open_trace
+from statevalue.workloads.trace import extract_segments, file_sha256, open_trace
 
 BASELINE = "native_lru_cpu_cache"
 CPU_BYTES = 4 * 1024**3

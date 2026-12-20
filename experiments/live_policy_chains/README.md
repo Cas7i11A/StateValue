@@ -75,8 +75,25 @@ premium, since partial and zero-hit restores cost about the same live.
 
 τ between 1 and 5 s with either value exponent (0 or 1) lands within 0.15
 points of each other with the tier and within 0.55 points without it;
-τ = 2 s with value per MiB is best in both tier settings. The live controller's code path (`live_statevalue_seq` in the
-screen) reproduces the screened policy exactly.
+τ = 2 s with value per MiB is best in both tier settings. The live
+controller's code path (`live_statevalue_seq` in the screen) reproduces the
+screened policy exactly.
+
+Which signal carries the gain (same development cohorts; the chosen form with
+signals removed, `screen.py dev --chains --set ablations`):
+
+| Variant | Tier on | Tier off |
+|---|---|---|
+| All signals (chosen) | −1.98% | −10.5% |
+| Without tool types | −1.70% | −9.1% |
+| Without the reply-without-tools signal | −1.55% | −8.5% |
+| Without session pace | −1.32% | −7.4% |
+| Session pace only | −1.32% | −7.3% |
+| Reply-without-tools signal only | −0.78% | −3.9% |
+| Continuous elapsed time and value per MiB only | −0.41% | −2.2% |
+
+Pace contributes most, then the reply signal, then tool types; each removal
+costs something and all three together are best.
 
 ## Offline prediction for the test cohorts (recorded before the live run)
 
@@ -108,4 +125,4 @@ recovery profile's median path costs, and live overheads differ from them.
   offline prediction for these exact cohorts is recorded before the run, and
   `validate_sim` checks the live allocations afterwards.
 
-Run: `sbatch experiments/live_policy_chains/job.sh` from the repository root.
+Run: one job per day and tier setting; the commands are in the header of `job.sh`.

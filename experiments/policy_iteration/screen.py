@@ -69,6 +69,20 @@ def candidates(costs, table, seq):
     return out
 
 
+def ablations(costs, table, seq):
+    """The chosen form (disc, tau 2 s, value per MiB) with one signal removed at a time."""
+    out = {"lru": None, "statevalue": live_scorer("statevalue", table, costs),
+           "live_statevalue_seq": live_scorer("statevalue_seq", table, costs, sequence_model=seq)}
+    for label, flags in (("no_reply_signal", dict(reply=False)), ("no_tool_types", dict(tooltype=False)),
+                         ("no_pace", dict(pace=False)), ("reply_only", dict(tooltype=False, pace=False)),
+                         ("pace_only", dict(reply=False, tooltype=False)),
+                         ("elapsed_only", dict(reply=False, tooltype=False, pace=False))):
+        out[f"seq_{label}"] = scorer("disc_ablate", costs, seq, tau=2.0, alpha=1.0, **flags)
+    out["seq_elapsed_only_a0"] = scorer("disc_ablate", costs, seq, tau=2.0, alpha=0.0,
+                                        reply=False, tooltype=False, pace=False)
+    return out
+
+
 def estimate_ms(results, costs, tier):
     """Tier on: any miss pays the full CPU restore premium (live partial and
     zero-hit misses cost about the same). Tier off: recompute the missing share."""
@@ -85,11 +99,11 @@ def estimate_ms(results, costs, tier):
     return total
 
 
-def run(split, only=None, chains=False):
+def run(split, only=None, chains=False, which="candidates"):
     costs = RecoveryCosts(json.loads(COSTS.read_text()))
     table = json.loads(TABLE.read_text())
     seq = SequenceModel(json.loads(SEQUENCES.read_text()))
-    pool = candidates(costs, table, seq)
+    pool = (ablations if which == "ablations" else candidates)(costs, table, seq)
     names = [n for n in pool if only is None or n in only or n == "lru"]
     rows = []
     for day, w in cohorts(split, chains):
@@ -132,8 +146,9 @@ if __name__ == "__main__":
     ap.add_argument("split", choices=["dev", "test_std", "test_fresh"])
     ap.add_argument("--only", type=lambda s: set(s.split(",")))
     ap.add_argument("--chains", action="store_true")
+    ap.add_argument("--set", choices=["candidates", "ablations"], default="candidates")
     args = ap.parse_args()
-    names, rows = run(args.split, args.only, args.chains)
+    names, rows = run(args.split, args.only, args.chains, args.set)
     text = summarize(names, rows)
     args.out.write_text(json.dumps(dict(split=args.split, chains=args.chains, rows=rows), indent=0))
     print(text)

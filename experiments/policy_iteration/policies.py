@@ -17,9 +17,12 @@ def per_byte(c, costs):
     return max(saving, EPS) / size
 
 
-def scorer(name, costs, model=None, *, h=10.0, alpha=1.0, use_tool=True, use_pace=True, tau=10.0, form=None):
+def scorer(name, costs, model=None, *, h=10.0, alpha=1.0, use_tool=True, use_pace=True, tau=10.0, form=None,
+           reply=True, tooltype=True, pace=True):
     """Build a scorer by name. ``belady*`` read oracle fields set by ``oracle_hook``.
     ``seq`` is exactly the live controller's score for a (kind, scale, alpha) form."""
+
+    kw_reply, kw_tooltype, kw_pace = reply, tooltype, pace
 
     def score(now, contexts):
         out = {}
@@ -53,6 +56,17 @@ def scorer(name, costs, model=None, *, h=10.0, alpha=1.0, use_tool=True, use_pac
                     s = math.exp(-max(nxt - now, 0.0) / tau) * value
                 else:
                     s = model.disc(t, tau, c.tool_type, c.extra.get("last_gap_s"), use_tool, use_pace) * value
+            elif name == "disc_ablate":
+                # Drop one signal at a time without touching the library model:
+                # an unseen tool name falls back to the pooled tool level.
+                tool, previous = c.tool_type, c.extra.get("last_gap_s")
+                if not kw_reply and tool == NO_TOOL:
+                    tool = "__unseen__"
+                if not kw_tooltype and tool != NO_TOOL:
+                    tool = "__unseen__"
+                if not kw_pace:
+                    previous = None
+                s = model.disc(t, tau, tool, previous) * value
             elif name == "belady":                      # true next use, nearest first
                 nxt = c.extra.get("oracle_next_return_s")
                 s = 0.0 if nxt is None else 1.0 / max(nxt - now, EPS)

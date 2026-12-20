@@ -4,7 +4,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from statevalue.cache.live_priority import FULL_PREFIX_POLICY, LivePriority
+from statevalue.cache.live_priority import FULL_PREFIX_POLICY, MARGINAL_POLICY, ORACLE_NO_END_POLICY, ORACLE_POLICY, SCORING_ONLY_POLICY, LivePriority
 from statevalue.demos.live_recovery import invalidate_prefix_tail
 from statevalue.policies.statevalue import fit
 
@@ -21,6 +21,9 @@ class Queue:
 
     def append_n(self, blocks):
         self.blocks.extend(blocks)
+
+    def prepend_n(self, blocks):
+        self.blocks[:0] = blocks
 
 
 def fixture():
@@ -68,6 +71,107 @@ class LivePriorityTest(unittest.TestCase):
         self.assertEqual(ids, [0, 2])
         self.assertEqual(blocks[1].ref_cnt, 0)
         self.assertTrue(control.records[0]["reordered"])
+
+    def test_scoring_only_computes_same_scores_and_keeps_native_victim(self):
+        scores = {}
+        for policy, expected in ((SCORING_ONLY_POLICY, [0, 1]), ("statevalue", [0, 2])):
+            control, contexts, _ = fixture()
+            control.clock = lambda: 0.0
+            control.reset(policy, contexts)
+            for context in control.contexts.values():
+                context["idle_since"] = 0.0
+            control.owners = {1: ("A", "A"), 2: ("B", "B")}
+
+            self.assertEqual([block.block_id for block in control.allocate(2)], expected)
+            record = control.records[0]
+            self.assertEqual(record["reordered"], policy == "statevalue")
+            self.assertEqual(set(record["scores"]), {"A", "B"})
+            scores[policy] = record["scores"]
+        self.assertEqual(scores[SCORING_ONLY_POLICY], scores["statevalue"])
+
+    def test_oracle_uses_the_same_horizon_without_probability_lookup(self):
+        for later_return in (20.5, None, 9.0):
+            with self.subTest(later_return=later_return):
+                control, contexts, _ = fixture()
+                control.clock = lambda: 10.0
+                control.reset(ORACLE_POLICY, contexts)
+                control.contexts["A"].update(idle_since=0.0, oracle_next_return_s=20.0)
+                control.contexts["B"].update(idle_since=0.0, oracle_next_return_s=later_return)
+                control.owners = {1: ("A", "A"), 2: ("B", "B")}
+
+                with patch("statevalue.cache.live_priority.predict") as forecast:
+                    victims = control.allocate(2)
+                forecast.assert_not_called()
+                self.assertEqual([block.block_id for block in victims], [0, 2])
+                self.assertEqual(control.records[0]["scores"], {"A": 90 * 2**20 / 16, "B": 0.0})
+
+    def test_no_end_oracle_forecasts_only_after_the_final_request(self):
+        control, contexts, _ = fixture()
+        control.clock = lambda: 10.0
+        control.reset(ORACLE_NO_END_POLICY, contexts)
+        control.contexts["A"].update(idle_since=0.0, oracle_next_return_s=20.0)
+        control.contexts["B"].update(idle_since=0.0, oracle_next_return_s=None)
+        control.owners = {1: ("A", "A"), 2: ("B", "B")}
+
+        with patch("statevalue.cache.live_priority.predict", return_value={"probability": 0.5}) as forecast:
+            control.allocate(2)
+        self.assertEqual(forecast.call_count, 1)
+        self.assertEqual(forecast.call_args.args[1], contexts["B"]["tool_type"])
+        scores = control.records[0]["scores"]
+        self.assertEqual(scores["A"], 90 * 2**20 / 16)
+        self.assertEqual(scores["B"], 0.5 * scores["A"])
+
+    def test_noisy_oracle_flips_labels_below_epsilon_only(self):
+        for draw, expected_a in ((0.05, 0.0), (0.15, 90 * 2**20 / 16)):
+            with self.subTest(draw=draw):
+                control, contexts, _ = fixture()
+                control.clock = lambda: 10.0
+                control.reset("statevalue_oracle_eps10", contexts)
+                control.contexts["A"].update(idle_since=0.0, oracle_next_return_s=20.0, oracle_noise_u=draw)
+                control.contexts["B"].update(idle_since=0.0, oracle_next_return_s=30.0, oracle_noise_u=0.9)
+                control.owners = {1: ("A", "A"), 2: ("B", "B")}
+                with patch("statevalue.cache.live_priority.predict") as forecast:
+                    control.allocate(2)
+                forecast.assert_not_called()
+                self.assertEqual(control.records[0]["scores"], {"A": expected_a, "B": 0.0})
+
+    def test_marginal_exchange_protects_only_an_intact_prefix(self):
+        for already_missing in (False, True):
+            with self.subTest(already_missing=already_missing):
+                control, contexts, blocks = fixture()
+                control.pool.hash_block_size = 16
+                control.clock = lambda: 0.0
+                if already_missing:
+                    contexts["A"]["tokens"] *= 2
+                control.reset(MARGINAL_POLICY, contexts)
+                for key, block_id in (("A", 1), ("B", 2)):
+                    control.contexts[key].update(
+                        idle_since=0.0, cpu_copy=True, captured_prefix_blocks=(block_id,),
+                    )
+                control.owners = {1: ("A", "A"), 2: ("B", "B")}
+                if already_missing:
+                    blocks.append(SimpleNamespace(block_id=3, block_hash="new hash", ref_cnt=1, is_null=False))
+                    control.contexts["A"]["captured_prefix_blocks"] = (1, 3)
+                allocated = control.allocate(2)
+                self.assertEqual([block.block_id for block in allocated], [0, 1 if already_missing else 2])
+                self.assertEqual(control.records[0]["reordered"], not already_missing)
+
+    def test_marginal_audit_reports_counterfactual_without_changing_victim(self):
+        control, contexts, _ = fixture()
+        control.pool.hash_block_size = 16
+        control.clock = lambda: 0.0
+        control.marginal_min_saving_ms = 25.0
+        control.marginal_audit = True
+        control.reset(MARGINAL_POLICY, contexts)
+        for key, block_id in (("A", 1), ("B", 2)):
+            control.contexts[key].update(idle_since=0.0, cpu_copy=True, captured_prefix_blocks=(block_id,))
+        control.owners = {1: ("A", "A"), 2: ("B", "B")}
+
+        self.assertEqual([block.block_id for block in control.allocate(2)], [0, 1])
+        audit = control.records[0]["marginal_audit"]
+        self.assertFalse(audit["configured"]["exchange"])
+        self.assertEqual(audit["configured"]["counts"]["feasible_pairs_below_threshold"], 1)
+        self.assertTrue(audit["zero_threshold"]["exchange"])
 
     def test_size_ablation_changes_victim_with_same_probability(self):
         for policy, victim in (("statevalue", "B"), ("statevalue_no_size", "A")):
@@ -151,6 +255,27 @@ class LivePriorityTest(unittest.TestCase):
         self.assertEqual(control.expire_idle_prefixes(), 1)
         self.assertEqual([b.block_hash for b in blocks], [None, "A", None])
         self.assertEqual(control.expire_idle_prefixes(), 0)
+
+    def test_adaptive_ttl_expires_each_prefix_at_its_tool_ttl(self):
+        control, contexts, blocks = fixture()
+        with self.assertRaises(ValueError):
+            control.reset("adaptive_ttl", contexts)
+        control.adaptive_ttls = {"quantile": 0.8, "pooled_s": 50, "by_tool_s": {"fast": 2, "slow": 30}}
+        control.reset("adaptive_ttl", contexts)
+        control.contexts["A"]["idle_since"] = 0.0
+        control.contexts["B"]["idle_since"] = 0.0
+        control.owners = {1: ("A", "A"), 2: ("B", "B")}
+        control.clock = lambda: 1.999
+        self.assertEqual(control.expire_idle_prefixes(), 0)
+        control.clock = lambda: 2.0
+        self.assertEqual(control.expire_idle_prefixes(), 1)
+        self.assertEqual([b.block_hash for b in blocks], [None, None, "B"])
+        control.clock = lambda: 29.9
+        self.assertEqual(control.expire_idle_prefixes(), 0)
+        control.contexts["B"]["tool_type"] = "unseen"
+        self.assertEqual(control.expire_idle_prefixes(), 0)
+        control.clock = lambda: 50.0
+        self.assertEqual(control.expire_idle_prefixes(), 1)
 
     def test_mean_duration_allocator_evicts_slower_context(self):
         control, contexts, _ = fixture()

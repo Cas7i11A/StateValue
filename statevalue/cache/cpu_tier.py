@@ -1,4 +1,5 @@
 """Owned LMCache CPU tier, with completed-transfer evidence for live pilots."""
+import os
 import re
 import time
 
@@ -26,6 +27,11 @@ def split_cached_tokens(cached, transfer):
     return gpu, cpu
 
 
+def cpu_budget_bytes():
+    """LMCache L1 size: STATEVALUE_CPU_CACHE_GB (default 4), as statevalue.sh starts it."""
+    return int(os.environ.get("STATEVALUE_CPU_CACHE_GB", "4")) * 2**30
+
+
 class CpuTier:
     def __init__(self, output, gpu_bytes, revision):
         if any(port_busy(p) for p in (5555, 8080)):
@@ -48,8 +54,8 @@ class CpuTier:
             try:
                 status = json_request(CPU_URL + "/status")
                 l1 = l1_state(status)
-                if l1.get("memory_configured_bytes") != 4 * 2**30:
-                    raise RuntimeError("Require the matched 4 GiB CPU budget")
+                if l1.get("memory_configured_bytes") != cpu_budget_bytes():
+                    raise RuntimeError("CPU budget differs from STATEVALUE_CPU_CACHE_GB (default 4 GiB)")
                 idle = status["active_sessions"] == 0 and all(l1[k] == 0 for k in
                     ("write_locked_count", "read_locked_count", "temporary_count"))
                 stable = stable + 1 if idle else 0

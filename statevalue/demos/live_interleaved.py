@@ -2,6 +2,8 @@
 import argparse
 import csv
 import fcntl
+import os
+import socket
 import json
 import math
 from pathlib import Path
@@ -9,15 +11,21 @@ import statistics
 import time
 import traceback
 import random
+import hashlib
 import heapq
 
 from statevalue.baselines.workload import synthetic_tokens, digest
 
-from statevalue.cache.live_priority import LivePriority, FULL_PREFIX_POLICY, FULL_PREFIX_RESTORE_BONUS_MS
-from statevalue.cache.cpu_tier import CpuTier, split_cached_tokens
+from statevalue.cache.live_priority import (
+    FULL_PREFIX_POLICY, FULL_PREFIX_RESTORE_BONUS_MS, LivePriority, MARGINAL_POLICY,
+    MARGINAL_AUDIT_WINDOWS, MARGINAL_MIN_SAVING_MS, MARGINAL_RESTORE_ENTRY_MS, MARGINAL_RESTORE_MS_PER_TOKEN,
+    MARGINAL_WINDOW_BLOCKS, ORACLE_NO_END_POLICY, ORACLE_POLICIES, ORACLE_POLICY, SCORING_ONLY_POLICY,
+)
+from statevalue.cache.cpu_tier import CpuTier, cpu_budget_bytes, split_cached_tokens
 from statevalue.cache.actions import l1_state
 from statevalue.paths import PROJECT_ROOT, runtime_sources, snapshot_sources
-from statevalue.policies.baselines import BASELINE_POLICIES, fit_mean_waits
+from statevalue.policies.baselines import (ADAPTIVE_TTL_POLICY, LIVE_BASELINE_POLICIES, coverage_quantile,
+                                          fit_adaptive_ttls, fit_mean_waits)
 from statevalue.policies.statevalue import RecoveryCosts, fit, nonnegative, training_rows
 from statevalue.demos.live_recovery import run_sweep, TOKEN_COUNTS, PREFIX_TOKENS
 from statevalue.workloads.live_trace import make_trace_workloads
@@ -29,6 +37,27 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2) + "\n")
 
 
+def load_frozen_trace_workloads(directory, plan, trace_sources, seeds):
+    """Reuse a digest-checked cohort prefix from a prior held-out replay."""
+    config = json.loads((directory / "config.json").read_text())
+    workloads = json.loads((directory / "workloads.json").read_text())
+    if not config.get("trace_audit") or digest(workloads) != config["workload_sha256"]:
+        raise ValueError("Frozen replay needs a matching held-out workload and trace audit")
+    prior_inputs = list(config["inputs"].items())
+    prior_traces = prior_inputs[-len(trace_sources):]
+    for (path, sha), expected in zip(prior_traces, trace_sources, strict=True):
+        if Path(path).resolve() != expected.resolve() or sha != file_sha256(expected):
+            raise ValueError(f"Frozen replay trace input differs: {expected}")
+    plan_hash = next((sha for path, sha in prior_inputs if Path(path).resolve() == plan.resolve()), None)
+    if plan_hash != file_sha256(plan):
+        raise ValueError("Frozen replay plan differs from the original")
+    selected = workloads[:len(seeds)]
+    if [workload["seed"] for workload in selected] != seeds:
+        raise ValueError("Seeds must select an ordered prefix of the frozen cohorts")
+    audit = dict(config["trace_audit"], evaluated_sessions=sum(len(w["contexts"]) for w in selected))
+    return selected, audit
+
+
 def run(args):
     print("Importing torch and vLLM for the live pilot", flush=True)
     import torch
@@ -37,13 +66,21 @@ def run(args):
     if args.output.exists():
         raise ValueError("Choose a fresh output directory")
     source = json.loads(args.plan.read_text())
+    if args.model_from:
+        # Serve another model on the same frozen token IDs; --plan stays the digest-checked original.
+        override = json.loads(args.model_from.read_text())
+        if digest(override["prompts"]) != digest(source["prompts"]):
+            raise ValueError("--model-from must keep the token IDs of --plan")
+        source["model"] = override["model"]
     model = json.loads(args.return_model.read_text())
     costs = RecoveryCosts(json.loads(args.costs.read_text()))
+    if costs.model["name"] != source["model"]["name"]:
+        raise ValueError("Recovery costs were measured on a different model")
     names = runtime_sources()
     cpu_enabled = args.cpu_cache == "lmcache"
     policies = args.policies
     mean_waits = None
-    inputs = [args.plan, args.return_model, args.costs]
+    inputs = [args.plan, args.return_model, args.costs] + ([args.model_from] if args.model_from else [])
     calibration = None
     if args.mean_waits_from:
         calibrated = json.loads(args.mean_waits_from.read_text())
@@ -70,23 +107,45 @@ def run(args):
         calibration = dict(gaps=len(rows), sessions=len({r["session_id"] for r in rows}),
                            refit_return_model=bool(args.calibration_trace))
         inputs.extend(calibration_paths)
+    adaptive_ttls = None
+    if ADAPTIVE_TTL_POLICY in policies:
+        ttl_paths = sorted(set(args.adaptive_ttl_trace or calibration_paths))
+        ttl_rows, _ = training_rows(ttl_paths)
+        if not ttl_rows:
+            raise ValueError("No eligible completed gaps for adaptive TTL calibration")
+        matched = args.adaptive_ttl_quantile is None
+        q = coverage_quantile(ttl_rows, args.fixed_ttl) if matched else args.adaptive_ttl_quantile
+        adaptive_ttls = dict(fit_adaptive_ttls(ttl_rows, q), gaps=len(ttl_rows),
+                             sources=[str(path) for path in ttl_paths],
+                             rule=(f"Per-tool gap quantile q; q is the share of calibration gaps shorter than the "
+                                   f"{args.fixed_ttl:g} s fixed TTL, so both TTLs cover the same share overall"
+                                   if matched else "Per-tool gap quantile q, set on the command line") +
+                                  "; tools with fewer than 20 gaps or 3 sessions use the pooled quantile")
+        # A held-out replay already records its calibration file among the trace inputs.
+        if not args.heldout_trace:
+            inputs.extend(path for path in ttl_paths if path not in inputs)
     trace_audit = None
     if args.recovery_sweep:
         workloads = []
     elif args.heldout_trace:
-        workloads, trace_audit = make_trace_workloads(
-            source, args.heldout_trace, args.calibration_exclude, args.seeds, costs.lengths[0], costs.lengths[-1],
-            args.evaluation_exclude)
-        inputs.extend((args.heldout_trace, args.calibration_exclude, *args.evaluation_exclude))
+        trace_sources = (args.heldout_trace, args.calibration_exclude, *args.evaluation_exclude)
+        if args.frozen_workload_from:
+            workloads, trace_audit = load_frozen_trace_workloads(
+                args.frozen_workload_from, args.plan, trace_sources, args.seeds)
+        else:
+            workloads, trace_audit = make_trace_workloads(
+                source, args.heldout_trace, args.calibration_exclude, args.seeds, costs.lengths[0], costs.lengths[-1],
+                args.evaluation_exclude)
+        inputs.extend(trace_sources)
     else:
         workloads = [make_workload(source, seed, mix) for seed in args.seeds for mix in args.mixes]
     args.output.mkdir(parents=True)
     write_json(args.output / "workloads.json", workloads)
-    config = dict(kind="live_gpu_interleaved_policy_comparison", cpu_budget_bytes=4 * 2**30 if cpu_enabled else 0,
+    config = dict(kind="live_gpu_interleaved_policy_comparison", cpu_budget_bytes=cpu_budget_bytes() if cpu_enabled else 0,
                   cpu_cache_mode=args.cpu_cache, policies=policies,
                   reference_policy=args.reference_policy,
                   full_prefix_restore_bonus_ms=FULL_PREFIX_RESTORE_BONUS_MS if FULL_PREFIX_POLICY in policies else None,
-                  fixed_ttl_s=args.fixed_ttl, mean_waits=mean_waits, calibration=calibration,
+                  fixed_ttl_s=args.fixed_ttl, mean_waits=mean_waits, adaptive_ttls=adaptive_ttls, calibration=calibration,
                   policy_clock=args.policy_clock, functional_checks=args.functional_checks,
                   cpu_admission="common LMCache write-through; offload reuses confirmed resident CPU copies" if cpu_enabled else "disabled",
                   baseline="vLLM native block LRU; order unchanged; common instrumentation",
@@ -107,6 +166,29 @@ def run(args):
                   inputs={str(p): file_sha256(p) for p in inputs},
                   sources={n: file_sha256(PROJECT_ROOT / n) for n in names},
                   gpu=torch.cuda.get_device_name(0), torch=torch.__version__)
+    if args.frozen_workload_from:
+        config["frozen_workload_from"] = str(args.frozen_workload_from)
+        for name in ("config.json", "workloads.json"):
+            path = args.frozen_workload_from / name
+            config["inputs"][str(path)] = file_sha256(path)
+    if SCORING_ONLY_POLICY in policies:
+        config["method"] += " The scoring-only arm computes StateValue scores and preserves native LRU allocation order."
+    if ORACLE_NO_END_POLICY in policies:
+        config["method"] += (" The no-end oracle uses the same label while a later request exists in the session"
+                             " and the fitted forecast after the final replayed request.")
+    if set(ORACLE_POLICIES) & set(policies):
+        config["oracle_horizon_s"] = model["horizon_s"]
+        config["method"] += (" The oracle substitutes a binary label for the next observed return"
+                             " within the same horizon, on the same logical clock.")
+    if MARGINAL_POLICY in policies:
+        config["method"] += " Marginal StateValue tries one local exchange around the LRU victim boundary."
+        config["marginal_restore"] = dict(window_blocks=args.marginal_window_blocks,
+                                          min_saving_ms=args.marginal_min_saving_ms,
+                                          entry_ms=MARGINAL_RESTORE_ENTRY_MS,
+                                          ms_per_token=MARGINAL_RESTORE_MS_PER_TOKEN)
+        if args.marginal_audit:
+            config["marginal_audit"] = dict(shadow_windows=MARGINAL_AUDIT_WINDOWS,
+                                            shadow_min_saving_ms=0.0)
     if args.recovery_sweep:
         config.update(kind="live_partial_cpu_recovery_sweep", target_cpu_tokens=TOKEN_COUNTS,
                       recovery_prefix_tokens=PREFIX_TOKENS, repeats=args.sweep_repeats,
@@ -146,8 +228,11 @@ def run(args):
         scheduler = core.scheduler
         logical_time = 0.0
         clock = (lambda: logical_time) if args.policy_clock == "logical" else time.monotonic
-        controller = LivePriority(scheduler, model, costs, ttl_s=args.fixed_ttl,
-                                  mean_waits=mean_waits, clock=clock)
+        controller = LivePriority(
+            scheduler, model, costs, ttl_s=args.fixed_ttl, mean_waits=mean_waits, adaptive_ttls=adaptive_ttls, clock=clock,
+            marginal_window_blocks=args.marginal_window_blocks,
+            marginal_min_saving_ms=args.marginal_min_saving_ms, marginal_audit=args.marginal_audit,
+        )
         pool = controller.pool
         if pool.hash_block_size != 16:
             raise RuntimeError("Pilot requires 16-token blocks")
@@ -207,10 +292,12 @@ def run(args):
                 raise RuntimeError("Owned engine did not settle after completion")
             if first is None or cached is None or len(generated) != 32 or preemptions is None:
                 raise RuntimeError(f"Missing timing/cache/output evidence: first={first}, cached={cached}, n={len(generated)}, preemptions={preemptions}")
-            cpu_fields = dict(cpu_restore_tokens=None, cpu_restore_status="not_applicable_cpu_budget_zero",
-                              cpu_store_tokens=None, cpu_store_server_ms=None, cpu_restore_server_ms=None,
-                              cpu_drain_ms=None, cpu_resident_bytes=None, cpu_resident_objects=None,
-                              storage_inclusive_latency_ms=None)
+            # Without a CPU tier nothing is stored or restored: evicted prefix blocks are recomputed.
+            cpu_fields = dict(cpu_restore_tokens=0, cpu_restore_status="cpu_tier_disabled",
+                              cpu_store_tokens=0, cpu_store_server_ms=0.0, cpu_restore_server_ms=0.0,
+                              cpu_drain_ms=(time.perf_counter() - settle_start) * 1000,
+                              cpu_resident_bytes=0, cpu_resident_objects=0,
+                              storage_inclusive_latency_ms=(time.perf_counter() - started) * 1000)
             gpu = cached
             if tier is not None:
                 gpu, cpu = split_cached_tokens(cached, transfer)
@@ -267,7 +354,8 @@ def run(args):
                 for policy in ("fixed_ttl", "mean_duration"):
                     if not engine.reset_prefix_cache():
                         raise RuntimeError("Functional check cold reset refused")
-                    tier.clear()
+                    if tier is not None:
+                        tier.clear()
                     if policy == "mean_duration":
                         contexts = {key: dict(context, tool_type="fast" if i == 0 else "slow")
                                     for i, (key, context) in enumerate(contexts.items())}
@@ -314,9 +402,11 @@ def run(args):
                 for policy in arms:
                     if not engine.reset_prefix_cache():
                         raise RuntimeError("Cold reset refused")
-                    tier.clear()
+                    if tier is not None:
+                        tier.clear()
                     logical_time = 0.0
                     controller.reset(policy, workload["contexts"])
+                    oracle_returns = next_return_times(workload["events"]) if policy in ORACLE_POLICIES else None
                     trial = dict(stage=stage, seed=workload["seed"], scenario=workload["mix"], policy=policy,
                                  pair_round=pair_round, first_policy=arms[0])
                     started = time.perf_counter()
@@ -329,13 +419,19 @@ def run(args):
                         label = f"{stage}-{workload['seed']}-{workload['mix']}-{pair_round}-{policy}-{position}"
                         if "tool_type_after" in event:
                             controller.contexts[key]["tool_type_after"] = event["tool_type_after"]
+                        if oracle_returns is not None:
+                            controller.contexts[key]["oracle_next_return_s"] = oracle_returns[position]
+                            controller.contexts[key]["oracle_noise_u"] = noise_draw(workload["seed"], key, position)
                         result = request(tokens, label, key, turn == 0)
                         if result["preemptions"] != 0:
                             raise RuntimeError("Active preemption invalidates the serial workload")
                         if turn == 0 and result["total_cached_tokens"] != 0:
                             raise RuntimeError("Cold independent prefix unexpectedly hit")
-                        if turn and result["total_cached_tokens"] != len(context["tokens"]):
+                        if turn and cpu_enabled and result["total_cached_tokens"] != len(context["tokens"]):
                             raise RuntimeError("Confirmed CPU copy did not cover returning prefix")
+                        # Without a CPU tier, any prefix tokens missing from GPU are recomputed.
+                        if turn and not cpu_enabled and result["total_cached_tokens"] > len(context["tokens"]):
+                            raise RuntimeError("GPU hits exceeded the returning prefix")
                         result.update(**trial, context=key, turn=turn, role="prime" if turn == 0 else "return",
                                       prefix_tokens=len(context["tokens"]), sequence=position,
                                       synthetic_order_time_s=event["order_time_s"])
@@ -361,7 +457,8 @@ def run(args):
             raise RuntimeError("Incomplete workload")
         summary = dict(passed=True, completed_requests=len(rows), measurement_requests=expected,
                        excluded_warmup_requests=len(rows)-expected, measurement_replays=measurement_replays,
-                       checks="cold primes; exact GPU+CPU prefix accounting; CPU server restore logs; 32 generated tokens; zero preemptions")
+                       checks=("cold primes; exact GPU+CPU prefix accounting; CPU server restore logs; 32 generated tokens; zero preemptions"
+                               if cpu_enabled else "cold primes; GPU hits within prefix, rest recomputed; 32 generated tokens; zero preemptions"))
         write_json(args.output / "summary.json", summary)
         return summary
     except Exception as exc:
@@ -403,6 +500,24 @@ def make_workload(source, seed, mix):
     return dict(seed=seed, mix=mix, contexts=contexts, events=events)
 
 
+def noise_draw(seed, key, position):
+    """Uniform in [0, 1), fixed by request identity so both policy orders flip the same labels."""
+    digest = hashlib.sha256(f"{seed}-{key}-{position}".encode()).digest()
+    return int.from_bytes(digest[:8], "big") / 2**64
+
+
+def next_return_times(events):
+    """For each ordered request, find the next request in its own session."""
+    following = {}
+    result = [None] * len(events)
+    for index in range(len(events) - 1, -1, -1):
+        event = events[index]
+        key = event["context"]
+        result[index] = following.get(key)
+        following[key] = event["order_time_s"]
+    return result
+
+
 def replay_pairs(workloads, policies, order, stage):
     for index, workload in enumerate(workloads):
         forward = tuple(policies)
@@ -432,19 +547,37 @@ def main():
     parser.add_argument("--plan", type=Path, default=PROJECT_ROOT / "runs/plans/native-lru-probe-v2.json")
     parser.add_argument("--return-model", type=Path, default=PROJECT_ROOT / "experiments/statevalue_policy/return_model.json")
     parser.add_argument("--costs", type=Path, default=PROJECT_ROOT / "experiments/recovery_cost_profile/results.json")
+    parser.add_argument("--model-from", type=Path,
+                        help="Plan whose model fields replace those of --plan; its token IDs must match")
     parser.add_argument("--gpu-bytes", type=int, default=256 * 2**20)
+    parser.add_argument("--cpu-cache", choices=("lmcache", "none"), default="lmcache",
+                        help="none disables the CPU tier, so evicted prefixes are recomputed")
     parser.add_argument("--seeds", type=int, nargs="+", default=[42,43,44])
     parser.add_argument("--mixes", nargs="+", choices=("uniform", "mixed"), default=["uniform", "mixed"])
     parser.add_argument("--arm-order", choices=("rotate", "listed", "counterbalanced"), default="rotate")
-    parser.add_argument("--policies", nargs="+", choices=("lru", "statevalue", "statevalue_no_size", "statevalue_fixed_probability", FULL_PREFIX_POLICY, *BASELINE_POLICIES),
+    parser.add_argument("--policies", nargs="+", choices=("lru", "statevalue", "statevalue_no_size",
+                        "statevalue_fixed_probability", FULL_PREFIX_POLICY, SCORING_ONLY_POLICY,
+                        MARGINAL_POLICY, *ORACLE_POLICIES, *LIVE_BASELINE_POLICIES),
                         default=["lru", "statevalue"])
     parser.add_argument("--reference-policy", choices=("lru", "statevalue"), default="lru")
     parser.add_argument("--fixed-ttl", type=float, default=10, help="Idle GPU expiration window in seconds")
+    parser.add_argument("--marginal-window-blocks", type=int, default=MARGINAL_WINDOW_BLOCKS,
+                        help="Blocks considered on each side of the native LRU allocation boundary")
+    parser.add_argument("--marginal-min-saving-ms", type=float, default=MARGINAL_MIN_SAVING_MS,
+                        help="Minimum estimated saving for a marginal-cost exchange")
+    parser.add_argument("--marginal-audit", action="store_true",
+                        help="Log candidate rejection counts and counterfactual choices without applying them")
     parser.add_argument("--duration-trace", type=Path, nargs="+", help="Calibration trace for mean_duration")
     parser.add_argument("--mean-waits-from", type=Path, help="Reuse fitted mean waits from a prior run config")
+    parser.add_argument("--adaptive-ttl-trace", type=Path, nargs="+",
+                        help="Calibration trace for per-tool adaptive TTLs; a held-out replay must use its calibration file")
+    parser.add_argument("--adaptive-ttl-quantile", type=float,
+                        help="Per-tool gap quantile for adaptive TTL; default matches the fixed TTL's calibration coverage")
     parser.add_argument("--calibration-trace", type=Path, nargs="+",
                         help="Refit StateValue and mean durations on these calibration inputs")
     parser.add_argument("--heldout-trace", type=Path, help="Held-out FreeInference session file")
+    parser.add_argument("--frozen-workload-from", type=Path,
+                        help="Reuse validated cohorts from a prior held-out replay directory")
     parser.add_argument("--calibration-exclude", type=Path, help="Calibration source file for session overlap exclusion")
     parser.add_argument("--evaluation-exclude", type=Path, nargs="+", default=(),
                         help="Prior evaluation source files whose session IDs should be excluded")
@@ -460,6 +593,16 @@ def main():
     if (len(set(args.policies)) != len(args.policies) or len(args.policies) < 2
             or not {"statevalue", args.reference_policy} <= set(args.policies)):
         parser.error("Choose at least two unique policies including StateValue and the reference")
+    if SCORING_ONLY_POLICY in args.policies and "lru" not in args.policies:
+        parser.error("The scoring-only control requires a native LRU arm")
+    if set(ORACLE_POLICIES) & set(args.policies) and not args.heldout_trace:
+        parser.error("The return oracle requires a held-out logical trace replay")
+    if args.frozen_workload_from and not args.heldout_trace:
+        parser.error("Frozen workloads require the original held-out trace inputs")
+    if args.marginal_window_blocks < 1:
+        parser.error("The marginal window must contain at least one block per side")
+    if args.marginal_audit and MARGINAL_POLICY not in args.policies:
+        parser.error("The marginal audit requires a marginal-cost arm")
     if args.heldout_trace and (args.policy_clock != "logical" or not args.calibration_exclude
                               or args.calibration_trace or args.duration_trace or args.functional_checks):
         parser.error("Held-out replay requires a logical clock, frozen model, and --calibration-exclude")
@@ -471,6 +614,16 @@ def main():
         parser.error("Choose unique workload seeds")
     if "mean_duration" in args.policies and not (args.duration_trace or args.calibration_trace or args.mean_waits_from):
         parser.error("Supply a calibration source or --mean-waits-from for mean_duration")
+    if ADAPTIVE_TTL_POLICY in args.policies:
+        if not (args.adaptive_ttl_trace or args.duration_trace or args.calibration_trace):
+            parser.error("Supply --adaptive-ttl-trace or a calibration trace for adaptive_ttl")
+        if args.heldout_trace and (not args.adaptive_ttl_trace or not args.calibration_exclude or
+                                   {p.resolve() for p in args.adaptive_ttl_trace} != {args.calibration_exclude.resolve()}):
+            parser.error("Held-out adaptive TTL must be fitted on the --calibration-exclude file only")
+        if args.adaptive_ttl_quantile is not None and not 0 < args.adaptive_ttl_quantile < 1:
+            parser.error("The adaptive TTL quantile must lie strictly between 0 and 1")
+    elif args.adaptive_ttl_trace or args.adaptive_ttl_quantile is not None:
+        parser.error("Adaptive TTL options require the adaptive_ttl policy")
     if sum(bool(option) for option in (args.duration_trace, args.calibration_trace, args.mean_waits_from)) > 1:
         parser.error("Use one calibration input option")
     if args.functional_checks and (args.policy_clock != "logical" or args.fixed_ttl <= 0
@@ -478,11 +631,15 @@ def main():
         parser.error("Functional checks require a logical clock, positive TTL, and 256 MiB GPU KV")
     try:
         nonnegative(args.fixed_ttl, "fixed_ttl")
+        nonnegative(args.marginal_min_saving_ms, "marginal minimum saving")
     except ValueError as exc:
         parser.error(str(exc))
-    args.cpu_cache, args.repeats, args.warmups = "lmcache", len(args.seeds), 1
+    args.repeats, args.warmups = len(args.seeds), 1
     (PROJECT_ROOT / ".cache").mkdir(exist_ok=True)
-    with (PROJECT_ROOT / ".cache/live-policy.lock").open("a") as lock:
+    # One live run per GPU allocation: Slurm keeps GPUs exclusive across jobs, so the lock is per job
+    # (per host outside Slurm), and jobs sharing the home file system may run in parallel.
+    scope = f"{socket.gethostname()}-{os.environ.get('SLURM_JOB_ID', 'local')}"
+    with (PROJECT_ROOT / f".cache/live-policy-{scope}.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         run(args)
 

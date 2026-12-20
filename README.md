@@ -120,6 +120,7 @@ New runs snapshot the full runtime package hierarchy under `source/`.
 
 ## Results and presentation
 
+- [Final report](presentation/StateValue_Final_Report.pdf) and [evaluation reproduction](docs/final-evaluation.md)
 - [Baseline acceptance](experiments/native_lru_cpu_cache.md)
 - [CPU-tier comparison](experiments/cpu_cache_ablation.md)
 - [Three-action validation](experiments/three_action_demo.md)

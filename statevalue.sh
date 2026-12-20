@@ -27,6 +27,8 @@ Override the project directory with STATEVALUE_DIR if needed.
 Set STATEVALUE_KV_CACHE_BYTES to bound the vLLM KV pool (e.g. 268435456).
 Set STATEVALUE_LOG_DIR to save service logs in a specific experiment directory.
 Set STATEVALUE_CPU_CACHE=none for GPU prefix caching without LMCache (default: lmcache).
+Set STATEVALUE_MODEL to serve another model (default: Qwen/Qwen2.5-1.5B-Instruct).
+Set STATEVALUE_CPU_CACHE_GB to size the LMCache CPU tier in GiB (default: 4).
 EOF
 }
 
@@ -82,7 +84,7 @@ case "$action" in
       --host 127.0.0.1 \
       --port 5555 \
       --http-host 127.0.0.1 \
-      --l1-size-gb 4 \
+      --l1-size-gb "${STATEVALUE_CPU_CACHE_GB:-4}" \
       --eviction-policy LRU \
       --chunk-size 16
     ;;
@@ -117,7 +119,7 @@ case "$action" in
       echo "GPU KV pool: $STATEVALUE_KV_CACHE_BYTES bytes"
     fi
     export VLLM_USE_FLASHINFER_SAMPLER=1
-    exec vllm serve Qwen/Qwen2.5-1.5B-Instruct \
+    exec vllm serve "${STATEVALUE_MODEL:-Qwen/Qwen2.5-1.5B-Instruct}" \
       --host 127.0.0.1 \
       --port 8000 \
       --dtype half \

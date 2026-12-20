@@ -125,7 +125,8 @@ def figures(result, measured, output):
         ax.spines[spine].set_visible(False)
     ax.legend(frameon=False)
     fig.text(.12, .015, f"Median + IQR; individual dots are all samples. n={result['samples_per_condition']} per condition; "
-             f"{result['warmups_per_condition']} warmups excluded.\nQwen2.5-1.5B FP16 · RTX A6000 · 256 MiB GPU KV · 4 GiB CPU · +16 input / 32 output tokens", fontsize=8.5)
+             f"{result['warmups_per_condition']} warmups excluded.\n{result['model']['name'].split('/')[-1].removesuffix('-Instruct')} FP16 · RTX A6000 · "
+             f"{result['gpu_kv_bytes'] / 2**20:.0f} MiB GPU KV · 4 GiB CPU · +16 input / 32 output tokens", fontsize=8.5)
     fig.tight_layout(rect=(0, .09, 1, 1))
     for ext in ("png", "pdf", "svg"):
         fig.savefig(output / f"recovery_ttft.{ext}", dpi=220, facecolor=fig.get_facecolor())
@@ -176,7 +177,7 @@ def main():
           "Cyclically rotated length/path order; one request at a time. All measured and warmup paths are verified using "
           "GPU/CPU hit counters, restored-token logs, prefill counters and fixed token counts. All observations are retained.", "",
           f"{result['measured_samples']} formal samples; {result['excluded_warmup_samples']} excluded warmup samples; "
-          f"{result['successful_requests']} successful priming/reuse requests. GPU KV budget: 256 MiB; CPU: 4 GiB. "
+          f"{result['successful_requests']} successful priming/reuse requests. GPU KV budget: {result['gpu_kv_bytes'] / 2**20:.0f} MiB; CPU: 4 GiB. "
           "Each reuse query appends 16 tokens and generates exactly 32 tokens at seed 42.", "",
           "TTFT starts immediately before the HTTP request and ends at the first nonempty SSE text chunk. "
           "It excludes priming, resets, quiescence polling and service startup. All three paths use the same enabled LMCache connector. "

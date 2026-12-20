@@ -4,7 +4,8 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from statevalue.cache.live_priority import FULL_PREFIX_POLICY, MARGINAL_POLICY, ORACLE_NO_END_POLICY, ORACLE_POLICY, SCORING_ONLY_POLICY, TAIL_FIX_POLICY, LivePriority
+from statevalue.cache.live_priority import FULL_PREFIX_POLICY, MARGINAL_POLICY, ORACLE_NO_END_POLICY, ORACLE_POLICY, SCORING_ONLY_POLICY, SEQUENCE_POLICIES, TAIL_FIX_POLICY, LivePriority
+from statevalue.policies.sequence_model import NO_TOOL, SequenceModel, sequence_score
 from statevalue.demos.live_recovery import invalidate_prefix_tail
 from statevalue.policies.statevalue import fit
 
@@ -223,6 +224,40 @@ class LivePriorityTest(unittest.TestCase):
                            side_effect=lambda model, tool, age, history, tail: {"probability": 0.5}) as predict:
                     control.allocate(2)
                 self.assertEqual({c.kwargs["tail"] for c in predict.call_args_list}, {tail})
+
+    def test_sequence_policy_needs_a_model_and_evicts_the_slow_context(self):
+        control, contexts, _ = fixture()
+        with self.assertRaises(ValueError):
+            control.reset("statevalue_seq", contexts)
+        control.sequence_model = SequenceModel(
+            {f"s{i}": [["fast", 1.0], ["fast", 1.0], ["slow", 100.0], [NO_TOOL, None]] for i in range(20)})
+        control.reset("statevalue_seq", contexts)
+        control.clock = lambda: 10.0
+        for context in control.contexts.values():
+            context["idle_since"] = 10.0
+        control.owners = {1: ("A", "A"), 2: ("B", "B")}
+        self.assertEqual([b.block_id for b in control.allocate(2)], [0, 2])
+        scores = control.records[0]["scores"]
+        self.assertGreater(scores["A"], scores["B"])
+        self.assertAlmostEqual(scores["A"], sequence_score(control.sequence_model, SEQUENCE_POLICIES["statevalue_seq"],
+                                                           "fast", 0.0, None, 90, 16 / 2**20))
+
+    def test_sequence_policy_reads_the_previous_gap_and_reply_without_tools(self):
+        control, contexts, _ = fixture()
+        control.sequence_model = SequenceModel(
+            {f"s{i}": [["fast", 0.5], ["fast", 0.5], ["fast", 40.0], ["fast", 40.0], [NO_TOOL, None]] for i in range(20)})
+        control.reset("statevalue_seq", contexts)
+        control.clock = lambda: 1.0
+        for key, gap in (("A", 0.5), ("B", 40.0)):
+            control.contexts[key].update(idle_since=1.0, tool_type="fast", last_gap_s=gap)
+        control.owners = {1: ("A", "A"), 2: ("B", "B")}
+        control.allocate(2)
+        fast_pace = control.records[-1]["scores"]
+        self.assertGreater(fast_pace["A"], fast_pace["B"])
+        control.contexts["A"]["tool_type"] = NO_TOOL
+        control.records.clear()
+        control.allocate(1)
+        self.assertLess(control.records[-1]["scores"]["A"], fast_pace["A"])
 
     def test_full_prefix_bonus_is_charged_once_in_a_block_batch(self):
         control, _, _ = fixture()

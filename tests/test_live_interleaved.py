@@ -111,6 +111,42 @@ class InterleavedWorkloadTest(unittest.TestCase):
             for left, right, gap in zip(events, events[1:], (0.5, 2.0)):
                 self.assertAlmostEqual(right["order_time_s"]-left["order_time_s"], gap)
 
+    def test_whole_chain_replay_keeps_cohorts_and_cuts_at_a_prefix_break(self):
+        base = list(range(300))
+        starts = ((0, "Read"), (1500, "Edit"), (4500, "Other"), (6000, "Read"), (9000, "Read"))
+        session_rows = [
+            dict(week="week", session_id=str(i), requests=[
+                dict(step=j, turn_index=0, start_ms=start, end_ms=start+1000,
+                     step_trigger="tool" if j else "user", model="test", provider="test",
+                     # Session 1 compacts its context at the fifth step.
+                     block_ids=(list(range(1000, 1300)) if i == 1 and j == 4 else base + [300+j]),
+                     tool_calls=[{"category": tool}])
+                for j, (start, tool) in enumerate(starts)])
+            for i in range(17)
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            trace, calibration = [Path(tmp) / name for name in ("test.jsonl", "train.jsonl")]
+            trace.write_text("".join(json.dumps(row)+"\n" for row in session_rows))
+            calibration.write_text(json.dumps(session_rows[0])+"\n")
+            three, audit3 = make_trace_workloads(self.source, trace, calibration, [42], 512, 4096)
+            whole, audit = make_trace_workloads(self.source, trace, calibration, [42], 512, 4096,
+                                                steps_per_session=None)
+            with self.assertRaises(ValueError):
+                make_trace_workloads(self.source, trace, calibration, [42], 512, 4096, steps_per_session=2)
+        self.assertNotIn("steps_per_session", audit3)
+        self.assertEqual(audit["exclusions"]["chains_cut_at_prefix_break"], 1)
+        self.assertEqual(audit["replayed_requests"], 15 * 5 + 4)
+        a, b = three[0], whole[0]
+        self.assertEqual({k: c["tokens"] for k, c in a["contexts"].items()},
+                         {k: c["tokens"] for k, c in b["contexts"].items()})
+        self.assertEqual([e for e in b["events"] if e["turn"] < 3], a["events"])
+        cut = digest(("week", "1"))
+        for key in b["contexts"]:
+            events = [e for e in b["events"] if e["context"] == key]
+            self.assertEqual(len(events), 4 if key == cut else 5)
+            for left, right, gap in zip(events, events[1:], (0.5, 2.0, 0.5, 2.0)):
+                self.assertAlmostEqual(right["order_time_s"]-left["order_time_s"], gap)
+
     def test_three_arm_orders_balance_positions(self):
         policies = ("lru", "statevalue", "statevalue_fixed_probability")
         workloads = [dict(seed=seed) for seed in (42, 43, 44)]

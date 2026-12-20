@@ -20,12 +20,14 @@ from statevalue.cache.live_priority import (
     FULL_PREFIX_POLICY, FULL_PREFIX_RESTORE_BONUS_MS, LivePriority, MARGINAL_POLICY,
     MARGINAL_AUDIT_WINDOWS, MARGINAL_MIN_SAVING_MS, MARGINAL_RESTORE_ENTRY_MS, MARGINAL_RESTORE_MS_PER_TOKEN,
     MARGINAL_WINDOW_BLOCKS, ORACLE_NO_END_POLICY, ORACLE_POLICIES, ORACLE_POLICY, SCORING_ONLY_POLICY, TAIL_FIX_POLICY,
+    SEQUENCE_POLICIES,
 )
 from statevalue.cache.cpu_tier import CpuTier, cpu_budget_bytes, split_cached_tokens
 from statevalue.cache.actions import l1_state
 from statevalue.paths import PROJECT_ROOT, runtime_sources, snapshot_sources
 from statevalue.policies.baselines import (ADAPTIVE_TTL_POLICY, LIVE_BASELINE_POLICIES, coverage_quantile,
                                           fit_adaptive_ttls, fit_mean_waits)
+from statevalue.policies.sequence_model import SequenceModel, sequences
 from statevalue.policies.statevalue import RecoveryCosts, fit, nonnegative, training_rows
 from statevalue.demos.live_recovery import run_sweep, TOKEN_COUNTS, PREFIX_TOKENS
 from statevalue.workloads.live_trace import make_trace_workloads
@@ -124,6 +126,11 @@ def run(args):
         # A held-out replay already records its calibration file among the trace inputs.
         if not args.heldout_trace:
             inputs.extend(path for path in ttl_paths if path not in inputs)
+    sequence_model = None
+    if set(SEQUENCE_POLICIES) & set(policies):
+        # Fitted on the calibration day only, like the frozen return table.
+        sequence_model = SequenceModel(sequences([args.calibration_exclude]))
+    steps = None if args.steps_per_session == 0 else args.steps_per_session
     trace_audit = None
     if args.recovery_sweep:
         workloads = []
@@ -135,7 +142,7 @@ def run(args):
         else:
             workloads, trace_audit = make_trace_workloads(
                 source, args.heldout_trace, args.calibration_exclude, args.seeds, costs.lengths[0], costs.lengths[-1],
-                args.evaluation_exclude)
+                args.evaluation_exclude, steps_per_session=steps)
         inputs.extend(trace_sources)
     else:
         workloads = [make_workload(source, seed, mix) for seed in args.seeds for mix in args.mixes]
@@ -157,7 +164,11 @@ def run(args):
                   workload="16 independent synthetic sessions; uniform4096 or balanced512/1024/2048/4096 prefixes; synthetic tool labels and return ordering",
                   scenarios=list(dict.fromkeys(w["mix"] for w in workloads)), arm_order=args.arm_order, workload_seeds=args.seeds,
                   trace_audit=trace_audit,
-                  measurement_pairs_per_workload=2 if args.arm_order == "counterbalanced" else 1, sessions_per_workload=16, requests_per_session=3,
+                  measurement_pairs_per_workload=2 if args.arm_order == "counterbalanced" else 1, sessions_per_workload=16,
+                  requests_per_session=args.steps_per_session if args.steps_per_session else "whole tool chain",
+                  sequence_model=(dict(fitted_on=str(args.calibration_exclude),
+                                       forms={p: SEQUENCE_POLICIES[p] for p in policies if p in SEQUENCE_POLICIES},
+                                       **sequence_model.summary()) if sequence_model else None),
                   workload_sha256=digest(workloads),
                   ordering=("Synthetic event timestamps set the policy clock. Requests start and finish at the same logical "
                             "timestamp; CUDA inference is timed in real time. All primes occur at logical time zero."
@@ -230,7 +241,7 @@ def run(args):
         clock = (lambda: logical_time) if args.policy_clock == "logical" else time.monotonic
         controller = LivePriority(
             scheduler, model, costs, ttl_s=args.fixed_ttl, mean_waits=mean_waits, adaptive_ttls=adaptive_ttls, clock=clock,
-            marginal_window_blocks=args.marginal_window_blocks,
+            sequence_model=sequence_model, marginal_window_blocks=args.marginal_window_blocks,
             marginal_min_saving_ms=args.marginal_min_saving_ms, marginal_audit=args.marginal_audit,
         )
         pool = controller.pool
@@ -419,6 +430,10 @@ def run(args):
                         label = f"{stage}-{workload['seed']}-{workload['mix']}-{pair_round}-{policy}-{position}"
                         if "tool_type_after" in event:
                             controller.contexts[key]["tool_type_after"] = event["tool_type_after"]
+                        idle_since = controller.contexts[key]["idle_since"]
+                        if turn and idle_since is not None:
+                            # The session's previous completed gap: observable when it returns.
+                            controller.contexts[key]["last_gap_s"] = logical_time - idle_since
                         if oracle_returns is not None:
                             controller.contexts[key]["oracle_next_return_s"] = oracle_returns[position]
                             controller.contexts[key]["oracle_noise_u"] = noise_draw(workload["seed"], key, position)
@@ -444,7 +459,7 @@ def run(args):
                                 writer.writeheader()
                             writer.writerow(result)
                         if position % 12 == 11:
-                            print(f"PROGRESS {stage} seed={workload['seed']} {workload['mix']} {policy} {position+1}/48", flush=True)
+                            print(f"PROGRESS {stage} seed={workload['seed']} {workload['mix']} {policy} {position+1}/{len(workload['events'])}", flush=True)
                     trial.update(wall_ms=(time.perf_counter()-started)*1000,
                                  residency=controller.residency(), allocations=list(controller.records))
                     trial_records.append(trial)
@@ -452,7 +467,7 @@ def run(args):
                     returns = [r for r in samples if r["role"] == "return"]
                     print(f"DONE {stage} seed={workload['seed']} {workload['mix']} round={pair_round} {policy}: mean return TTFT={statistics.mean(r['ttft_ms'] for r in returns):.2f}ms", flush=True)
         measurement_replays = len(workloads) * len(policies) * config["measurement_pairs_per_workload"]
-        expected = measurement_replays * 48
+        expected = sum(len(w["events"]) for w in workloads) * len(policies) * config["measurement_pairs_per_workload"]
         if sum(r["stage"] == "measurement" for r in rows) != expected:
             raise RuntimeError("Incomplete workload")
         summary = dict(passed=True, completed_requests=len(rows), measurement_requests=expected,
@@ -557,7 +572,7 @@ def main():
     parser.add_argument("--arm-order", choices=("rotate", "listed", "counterbalanced"), default="rotate")
     parser.add_argument("--policies", nargs="+", choices=("lru", "statevalue", "statevalue_no_size",
                         "statevalue_fixed_probability", TAIL_FIX_POLICY, FULL_PREFIX_POLICY, SCORING_ONLY_POLICY,
-                        MARGINAL_POLICY, *ORACLE_POLICIES, *LIVE_BASELINE_POLICIES),
+                        MARGINAL_POLICY, *ORACLE_POLICIES, *SEQUENCE_POLICIES, *LIVE_BASELINE_POLICIES),
                         default=["lru", "statevalue"])
     parser.add_argument("--reference-policy", choices=("lru", "statevalue"), default="lru")
     parser.add_argument("--fixed-ttl", type=float, default=10, help="Idle GPU expiration window in seconds")
@@ -582,6 +597,8 @@ def main():
     parser.add_argument("--evaluation-exclude", type=Path, nargs="+", default=(),
                         help="Prior evaluation source files whose session IDs should be excluded")
     parser.add_argument("--policy-clock", choices=("logical", "wall"), default="wall")
+    parser.add_argument("--steps-per-session", type=int, default=3,
+                        help="Held-out requests replayed per session: 3 (original design), more, or 0 for the whole tool chain")
     parser.add_argument("--functional-checks", action="store_true")
     parser.add_argument("--recovery-sweep", action="store_true")
     parser.add_argument("--sweep-repeats", type=int, default=14)
@@ -599,6 +616,12 @@ def main():
         parser.error("The return oracle requires a held-out logical trace replay")
     if args.frozen_workload_from and not args.heldout_trace:
         parser.error("Frozen workloads require the original held-out trace inputs")
+    if args.steps_per_session != 3 and (not args.heldout_trace or args.frozen_workload_from):
+        parser.error("Other session lengths need a fresh held-out trace replay")
+    if args.steps_per_session not in (0, 3) and args.steps_per_session < 3:
+        parser.error("Replay at least three requests per session, or 0 for the whole chain")
+    if set(SEQUENCE_POLICIES) & set(args.policies) and not (args.heldout_trace and args.calibration_exclude):
+        parser.error("The sequence policy is fitted on --calibration-exclude in a held-out replay")
     if args.marginal_window_blocks < 1:
         parser.error("The marginal window must contain at least one block per side")
     if args.marginal_audit and MARGINAL_POLICY not in args.policies:

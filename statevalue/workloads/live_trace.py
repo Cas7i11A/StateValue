@@ -18,7 +18,16 @@ def source_id(session):
     return session["week"], session["session_id"]
 
 
-def make_trace_workloads(source, trace, calibration, seeds, min_tokens, max_tokens, evaluation_exclude=()):
+def make_trace_workloads(source, trace, calibration, seeds, min_tokens, max_tokens, evaluation_exclude=(),
+                         steps_per_session=3):
+    """Eligibility and the replayed prefix come from a chain's first three
+    steps. ``steps_per_session`` then sets how many steps are replayed: 3 (the
+    original design), a larger number, or None for the whole tool chain. A chain
+    is cut early only at a step that lacks block IDs or no longer shares the
+    replayed prefix with the first step, so cohorts and contexts are the same
+    for every setting and only later requests are added."""
+    if steps_per_session is not None and steps_per_session < 3:
+        raise ValueError("steps_per_session must be at least 3 or None")
     calibration_ids = {source_id(session) for session in source_sessions(calibration)}
     prior_ids = {source_id(session) for path in evaluation_exclude for session in source_sessions(path)}
     candidates, seen = [], set()
@@ -51,8 +60,17 @@ def make_trace_workloads(source, trace, calibration, seeds, min_tokens, max_toke
             length = min(max_tokens, shared * 2 // 16 * 16)
             if length < min_tokens:
                 continue
+            limit = len(segment["steps"]) if steps_per_session is None else steps_per_session
+            for step in segment["steps"][3:limit]:
+                later = requests[step["source_step"]]
+                ids = later.get("block_ids")
+                if not (isinstance(ids, list) and ids) or common_prefix(blocks[0], ids) * 2 < length:
+                    exclusions["chains_cut_at_prefix_break"] += 1
+                    break
+                steps.append(step)
+                raw.append(later)
             candidates.append(dict(context=digest(sid), shared_blocks=shared, prefix_tokens=length,
-                                   gaps_s=[s["gap_after_s"] for s in steps[:2]],
+                                   gaps_s=[s["gap_after_s"] for s in steps[:-1]],
                                    tools=[tool_type(r.get("tool_calls", [])) for r in raw],
                                    source_steps=[s["source_step"] for s in steps]))
             break
@@ -81,7 +99,7 @@ def make_trace_workloads(source, trace, calibration, seeds, min_tokens, max_toke
             for turn, tool in enumerate(c["tools"]):
                 events.append(dict(context=key, turn=turn, order_time_s=when, tool_type_after=tool,
                                    suffix=synthetic_tokens(f"{key}:{turn}", 16, seed, bank) if turn else []))
-                if turn < 2:
+                if turn < len(c["gaps_s"]):
                     when += c["gaps_s"][turn]
         events.sort(key=lambda e: (e["order_time_s"], e["context"], e["turn"]))
         workloads.append(dict(seed=seed, mix="heldout_trace", contexts=contexts, events=events))
@@ -90,4 +108,6 @@ def make_trace_workloads(source, trace, calibration, seeds, min_tokens, max_toke
                  source_tokens_per_block=16, replay_tokens_per_source_block=2,
                  prefix_min_tokens=min_tokens, prefix_cap_tokens=max_tokens, arrival_window_s=10,
                  exclusions=dict(exclusions))
+    if steps_per_session != 3:
+        audit.update(steps_per_session=steps_per_session, replayed_requests=sum(len(w["events"]) for w in workloads))
     return workloads, audit

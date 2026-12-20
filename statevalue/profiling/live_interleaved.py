@@ -106,7 +106,7 @@ def report(run, output):
     policies = config['policies']
     reference = config.get('reference_policy', 'lru')
     rounds = config.get('measurement_pairs_per_workload', 1)
-    assert len(measured) == len(workloads)*len(policies)*rounds*48 == status['measurement_requests']
+    assert len(measured) == sum(len(w['events']) for w in workloads)*len(policies)*rounds == status['measurement_requests']
     assert len(trials) == (len(workloads)*rounds+1)*len(policies)
     for workload in workloads:
         orders = []
@@ -120,7 +120,7 @@ def report(run, output):
                 selected = [r for r in measured if int(r['seed']) == workload['seed']
                             and r['scenario'] == workload['mix'] and r['policy'] == policy
                             and int(r.get('pair_round', 0)) == pair_round]
-                assert len(selected) == 48
+                assert len(selected) == len(workload['events'])
                 for row, event in zip(selected, workload['events']):
                     assert row['context'] == event['context'] and int(row['turn']) == event['turn']
                     assert float(row['synthetic_order_time_s']) == event['order_time_s']
@@ -262,6 +262,7 @@ def figures(result, output):
                  statevalue_oracle_eps30='Oracle, 30% labels flipped',
                  statevalue_no_size='StateValue without size normalization',
                  statevalue_tail_fix='StateValue with tail fix',
+                 statevalue_seq='StateValue, sequence model',
                  statevalue_fixed_probability='StateValue with fixed probability',
                  statevalue_full_prefix='StateValue + whole prefix bonus')
     mixes = result['config']['scenarios']
@@ -281,7 +282,7 @@ def figures(result, output):
                ncol=len(policies), frameon=False, fontsize=9)
     ax=axes[1,0]
     labels=[]; gpu=[]; cpu=[]
-    short_names = dict(lru='LRU', statevalue='SV', fixed_ttl='TTL', adaptive_ttl='Adapt TTL', mean_duration='Mean', statevalue_no_size='SV without size', statevalue_tail_fix='SV tail fix',
+    short_names = dict(lru='LRU', statevalue='SV', fixed_ttl='TTL', adaptive_ttl='Adapt TTL', mean_duration='Mean', statevalue_no_size='SV without size', statevalue_tail_fix='SV tail fix', statevalue_seq='SV seq',
                        statevalue_score_only='LRU + scoring',
                        statevalue_marginal='Marginal SV',
                        statevalue_oracle='Oracle SV',

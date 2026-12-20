@@ -9,6 +9,7 @@ import time
 
 from statevalue.policies.baselines import (ADAPTIVE_TTL_POLICY, LIVE_BASELINE_POLICIES, TTL_POLICIES,
                                           adaptive_ttl_s, ttl_expired, mean_duration_priority)
+from statevalue.policies.sequence_model import sequence_score
 from statevalue.policies.statevalue import nonnegative, predict
 
 
@@ -26,6 +27,11 @@ ORACLE_NO_END_POLICY = "statevalue_oracle_no_end"
 ORACLE_NOISE = {"statevalue_oracle_eps10": 0.1, "statevalue_oracle_eps20": 0.2,
                 "statevalue_oracle_eps30": 0.3}
 ORACLE_POLICIES = (ORACLE_POLICY, ORACLE_NO_END_POLICY, *ORACLE_NOISE)
+# Return estimate from the sequence-calibrated model (no-tool responses, session
+# pace, continuous elapsed time, session ends), times recovery saving per MiB.
+# Form: (estimate kind, horizon or discount time constant in s, value exponent).
+# Form chosen on development cohorts only (experiments/live_policy_chains/README.md).
+SEQUENCE_POLICIES = {"statevalue_seq": ("disc", 2.0, 1.0)}
 MARGINAL_POLICY = "statevalue_marginal"
 MARGINAL_WINDOW_BLOCKS = 32
 MARGINAL_MIN_SAVING_MS = 1.0
@@ -36,12 +42,13 @@ MARGINAL_AUDIT_WINDOWS = (128, 256)
 # nonzero allocation-to-ready intervals. This is a heuristic bonus.
 FULL_PREFIX_RESTORE_BONUS_MS = 10.0
 SCORED_POLICIES = ("statevalue", "statevalue_no_size", "statevalue_fixed_probability", TAIL_FIX_POLICY,
-                   FULL_PREFIX_POLICY, SCORING_ONLY_POLICY, ORACLE_POLICY, ORACLE_NO_END_POLICY, *ORACLE_NOISE, "mean_duration")
+                   FULL_PREFIX_POLICY, SCORING_ONLY_POLICY, ORACLE_POLICY, ORACLE_NO_END_POLICY, *ORACLE_NOISE, "mean_duration",
+                   *SEQUENCE_POLICIES)
 
 
 class LivePriority:
     def __init__(self, scheduler, model, costs, *, ttl_s=10, mean_waits=None, adaptive_ttls=None, clock=time.monotonic,
-                 marginal_window_blocks=MARGINAL_WINDOW_BLOCKS,
+                 sequence_model=None, marginal_window_blocks=MARGINAL_WINDOW_BLOCKS,
                  marginal_min_saving_ms=MARGINAL_MIN_SAVING_MS, marginal_audit=False):
         manager = scheduler.kv_cache_manager
         if manager.num_kv_cache_groups != 1:
@@ -51,6 +58,7 @@ class LivePriority:
         self.ttl_s = nonnegative(ttl_s, "ttl_s")
         self.mean_waits = mean_waits
         self.adaptive_ttls = adaptive_ttls
+        self.sequence_model = sequence_model
         self.clock = clock
         if marginal_window_blocks < 1:
             raise ValueError("Marginal window must be positive")
@@ -73,6 +81,8 @@ class LivePriority:
             raise ValueError("Mean-duration baseline requires fitted wait statistics")
         if policy == ADAPTIVE_TTL_POLICY and self.adaptive_ttls is None:
             raise ValueError("Adaptive TTL baseline requires fitted per-tool TTLs")
+        if policy in SEQUENCE_POLICIES and self.sequence_model is None:
+            raise ValueError("Sequence policy requires a fitted sequence model")
         if self.scheduler.has_requests():
             raise RuntimeError("Reset requires an idle owned engine")
         headers = [tuple(c["tokens"][:16]) for c in contexts.values()]
@@ -152,6 +162,10 @@ class LivePriority:
                 size = len(c["tokens"]) * self.costs.model["kv_bytes_per_token"] / 2**20
                 if self.policy == "mean_duration":
                     scores[key] = mean_duration_priority(self.mean_waits, c["tool_type"], saving, size)
+                elif self.policy in SEQUENCE_POLICIES:
+                    # last_gap_s is the session's previous completed gap, set by the runner.
+                    scores[key] = sequence_score(self.sequence_model, SEQUENCE_POLICIES[self.policy], c["tool_type"],
+                                                 elapsed, c.get("last_gap_s"), saving, size)
                 else:
                     next_return = c.get("oracle_next_return_s")
                     if self.policy == ORACLE_POLICY or (self.policy in (ORACLE_NO_END_POLICY, *ORACLE_NOISE)

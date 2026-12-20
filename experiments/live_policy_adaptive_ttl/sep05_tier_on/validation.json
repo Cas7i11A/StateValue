@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "completed_requests": 2016,
+  "measurement_requests": 1728,
+  "warmup_requests": 288,
+  "returning_requests": 1152,
+  "verified_cpu_logs": 2016,
+  "cpu_tier": "lmcache",
+  "source_hashes_verified": 50,
+  "functional_checks_passed": false,
+  "zero_preemptions": true,
+  "exact_token_accounting": true,
+  "paired_inputs_verified": true,
+  "measurement_jit_warning_lines": 0,
+  "oracle_no_end_scored_allocations": 810,
+  "oracle_no_end_reordered_allocations": 260
+}

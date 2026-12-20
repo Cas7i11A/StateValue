@@ -1,0 +1,82 @@
+{
+  "lru": [
+    {
+      "run": "Sep 5, tier on",
+      "hit_mean_ms": 40.20229659120863,
+      "miss_mean_ms": 49.99871005226547,
+      "miss_penalty_ms": 9.796413461056844
+    }
+  ],
+  "policies": [
+    {
+      "run": "Sep 5, tier on",
+      "policy": "adaptive_ttl",
+      "returns": 192,
+      "misses_lru": 120,
+      "misses_policy": 124,
+      "miss_to_hit": 0,
+      "hit_to_miss": 4,
+      "saving_per_miss_to_hit_ms": null,
+      "loss_per_hit_to_miss_ms": 9.02146939188242,
+      "path_change_saving_ms": -0.1879472789975504,
+      "same_path_saving_ms": -0.5837167530747441,
+      "total_saving_ms": -0.7716640320722945
+    },
+    {
+      "run": "Sep 5, tier on",
+      "policy": "fixed_ttl",
+      "returns": 192,
+      "misses_lru": 120,
+      "misses_policy": 126,
+      "miss_to_hit": 0,
+      "hit_to_miss": 6,
+      "saving_per_miss_to_hit_ms": null,
+      "loss_per_hit_to_miss_ms": 12.017119753484925,
+      "path_change_saving_ms": -0.3755349922964039,
+      "same_path_saving_ms": -0.6173525907797739,
+      "total_saving_ms": -0.9928875830761777
+    },
+    {
+      "run": "Sep 5, tier on",
+      "policy": "mean_duration",
+      "returns": 192,
+      "misses_lru": 120,
+      "misses_policy": 138,
+      "miss_to_hit": 12,
+      "hit_to_miss": 30,
+      "saving_per_miss_to_hit_ms": 5.465324968099594,
+      "loss_per_hit_to_miss_ms": 9.074340729663769,
+      "path_change_saving_ms": -1.0762829285037394,
+      "same_path_saving_ms": -0.88711013571204,
+      "total_saving_ms": -1.9633930642157793
+    },
+    {
+      "run": "Sep 5, tier on",
+      "policy": "statevalue",
+      "returns": 192,
+      "misses_lru": 120,
+      "misses_policy": 122,
+      "miss_to_hit": 14,
+      "hit_to_miss": 16,
+      "saving_per_miss_to_hit_ms": 4.417902856533017,
+      "loss_per_hit_to_miss_ms": 7.695037667872384,
+      "path_change_saving_ms": -0.3191143890338329,
+      "same_path_saving_ms": -0.4520510774455033,
+      "total_saving_ms": -0.7711654664793363
+    },
+    {
+      "run": "Sep 5, tier on",
+      "policy": "statevalue_oracle_no_end",
+      "returns": 192,
+      "misses_lru": 120,
+      "misses_policy": 106,
+      "miss_to_hit": 26,
+      "hit_to_miss": 12,
+      "saving_per_miss_to_hit_ms": 6.303057199917161,
+      "loss_per_hit_to_miss_ms": 7.655663415789604,
+      "path_change_saving_ms": 0.37506003233526525,
+      "same_path_saving_ms": -0.5630643063341267,
+      "total_saving_ms": -0.18800427399886152
+    }
+  ]
+}

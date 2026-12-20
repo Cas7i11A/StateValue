@@ -1,0 +1,27 @@
+{
+  "statevalue": {
+    "auc": 0.7234748010610079,
+    "decisions": 1427,
+    "positives": 348
+  },
+  "statevalue_oracle_no_end": {
+    "auc": 1.0,
+    "decisions": 1427,
+    "positives": 348
+  },
+  "statevalue_oracle_eps10": {
+    "auc": 0.9063948100092678,
+    "decisions": 1427,
+    "positives": 348
+  },
+  "statevalue_oracle_eps20": {
+    "auc": 0.767840593141798,
+    "decisions": 1427,
+    "positives": 348
+  },
+  "statevalue_oracle_eps30": {
+    "auc": 0.6552363299351252,
+    "decisions": 1427,
+    "positives": 348
+  }
+}

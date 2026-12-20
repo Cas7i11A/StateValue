@@ -1,0 +1,3 @@
+scenario,seed,policy,reference_policy,pair_round,first_policy,ttft_mean_saving_ms,ttft_mean_saving_percent,ttft_p95_saving_ms,latency_mean_saving_ms,gpu_prefix_change_pp
+heldout_trace,42,statevalue,lru,0,lru,-4.2842401744564995,-8.2646469919482,-15.096797607839108,2.97127322119195,1.5966112740306286
+heldout_trace,42,statevalue_marginal,lru,0,lru,-0.05941363633610308,-0.11461372631569874,-1.0780389420688152,11.497195038828067,0.0

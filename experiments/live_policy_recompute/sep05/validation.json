@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "completed_requests": 1680,
+  "measurement_requests": 1440,
+  "warmup_requests": 240,
+  "returning_requests": 960,
+  "verified_cpu_logs": 0,
+  "cpu_tier": "none",
+  "source_hashes_verified": 50,
+  "functional_checks_passed": false,
+  "zero_preemptions": true,
+  "exact_token_accounting": true,
+  "paired_inputs_verified": true,
+  "measurement_jit_warning_lines": 0,
+  "oracle_no_end_scored_allocations": 714,
+  "oracle_no_end_reordered_allocations": 260,
+  "oracle_eps20_scored_allocations": 730,
+  "oracle_eps20_reordered_allocations": 260,
+  "oracle_eps30_scored_allocations": 734,
+  "oracle_eps30_reordered_allocations": 258
+}

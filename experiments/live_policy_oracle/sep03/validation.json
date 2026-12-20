@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "completed_requests": 432,
+  "measurement_requests": 288,
+  "warmup_requests": 144,
+  "returning_requests": 192,
+  "verified_cpu_logs": 432,
+  "source_hashes_verified": 50,
+  "functional_checks_passed": false,
+  "zero_preemptions": true,
+  "exact_token_accounting": true,
+  "paired_inputs_verified": true,
+  "measurement_jit_warning_lines": 0,
+  "oracle_scored_allocations": 296,
+  "oracle_reordered_allocations": 82
+}

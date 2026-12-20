@@ -1,0 +1,832 @@
+{
+  "gaps": [
+    {
+      "elapsed_s": 0.0,
+      "estimate": 0.5547385620915033,
+      "low": 0.41854266463825046,
+      "high": 0.7061190822675919,
+      "sessions": 25,
+      "gaps": 1224,
+      "supported": true
+    },
+    {
+      "elapsed_s": 0.5,
+      "estimate": 0.5633687653311529,
+      "low": 0.42234227948846126,
+      "high": 0.7134115361625821,
+      "sessions": 25,
+      "gaps": 1223,
+      "supported": true
+    },
+    {
+      "elapsed_s": 1.0,
+      "estimate": 0.5487179487179488,
+      "low": 0.4145090875690753,
+      "high": 0.7120273308825537,
+      "sessions": 25,
+      "gaps": 1170,
+      "supported": true
+    },
+    {
+      "elapsed_s": 2.0,
+      "estimate": 0.5470008952551477,
+      "low": 0.4101790760750888,
+      "high": 0.7139839034205231,
+      "sessions": 24,
+      "gaps": 1117,
+      "supported": true
+    },
+    {
+      "elapsed_s": 5.0,
+      "estimate": 0.423841059602649,
+      "low": 0.3333333333333333,
+      "high": 0.5391476762723899,
+      "sessions": 19,
+      "gaps": 755,
+      "supported": true
+    },
+    {
+      "elapsed_s": 10.0,
+      "estimate": 0.48256880733944957,
+      "low": 0.34080337078651685,
+      "high": 0.6424127906976743,
+      "sessions": 16,
+      "gaps": 545,
+      "supported": true
+    },
+    {
+      "elapsed_s": 30.0,
+      "estimate": 0.32460732984293195,
+      "low": 0.17332692307692307,
+      "high": 0.527787558685446,
+      "sessions": 12,
+      "gaps": 191,
+      "supported": true
+    },
+    {
+      "elapsed_s": 60.0,
+      "estimate": 0.14634146341463414,
+      "low": 0.026307245386192755,
+      "high": 0.26472886029411763,
+      "sessions": 8,
+      "gaps": 82,
+      "supported": false
+    },
+    {
+      "elapsed_s": 120.0,
+      "estimate": 0.15384615384615385,
+      "low": 0.030291723202170964,
+      "high": 0.45454545454545453,
+      "sessions": 8,
+      "gaps": 39,
+      "supported": false
+    }
+  ],
+  "costs": {
+    "lengths": [
+      512,
+      1024,
+      2048,
+      4096
+    ],
+    "median_ttft_ms": {
+      "retain": [
+        15.979127725586295,
+        16.840960597619414,
+        19.61091556586325,
+        23.090445436537266
+      ],
+      "offload": [
+        20.392044447362423,
+        22.99856604076922,
+        27.851601131260395,
+        36.89436917193234
+      ],
+      "discard": [
+        26.839709375053644,
+        40.797672932967544,
+        78.60950450412929,
+        163.69496192783117
+      ]
+    },
+    "keep_vs_offload_ms": [
+      4.3885414488613605,
+      6.46711653098464,
+      8.2576225977391,
+      13.978148810565472
+    ],
+    "offload_vs_recompute_ms": [
+      6.35603116825223,
+      17.325289780274034,
+      50.66934134811163,
+      126.08113652095199
+    ],
+    "keep_vs_recompute_ms": [
+      10.812669759616256,
+      24.113441118970513,
+      59.129510540515184,
+      140.2335788588971
+    ]
+  },
+  "policies": {
+    "points": [
+      {
+        "run": "live_policy_heldout_trace",
+        "scenario": "heldout_trace",
+        "date": "Sep 1",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 78.12353761376774,
+        "policy_ms": 80.38490294469132,
+        "delta_percent": 2.894601806312802
+      },
+      {
+        "run": "live_policy_full_prefix",
+        "scenario": "heldout_trace",
+        "date": "Sep 2",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 88.83963429858947,
+        "policy_ms": 81.34160914899742,
+        "delta_percent": -8.43995499170025
+      },
+      {
+        "run": "live_policy_final_budget/256mib",
+        "scenario": "heldout_trace",
+        "date": "Sep 3",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 83.5440706978261,
+        "policy_ms": 89.74991662034881,
+        "delta_percent": 7.428230239066136
+      },
+      {
+        "run": "live_policy_scoring_overhead",
+        "scenario": "heldout_trace",
+        "date": "Sep 3",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 173.7269358515429,
+        "policy_ms": 192.29201028792886,
+        "delta_percent": 10.686353469245912
+      },
+      {
+        "run": "live_policy_marginal_window/sep03",
+        "scenario": "heldout_trace",
+        "date": "Sep 3",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 52.064219453313854,
+        "policy_ms": 53.06764634588035,
+        "delta_percent": 1.92728692200268
+      },
+      {
+        "run": "live_policy_heldout_four",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "fixed_ttl",
+        "lru_ms": 76.41920257083257,
+        "policy_ms": 82.30125989333222,
+        "delta_percent": 7.6970933019715915
+      },
+      {
+        "run": "live_policy_heldout_four",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "mean_duration",
+        "lru_ms": 76.41920257083257,
+        "policy_ms": 78.39854398359118,
+        "delta_percent": 2.5901100066098914
+      },
+      {
+        "run": "live_policy_heldout_four",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 76.41920257083257,
+        "policy_ms": 80.9712161947876,
+        "delta_percent": 5.956635859600601
+      },
+      {
+        "run": "live_policy_oracle/mainline_sep04",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 50.33446873373274,
+        "policy_ms": 50.193086033686996,
+        "delta_percent": -0.2808864454170612
+      },
+      {
+        "run": "live_policy_oracle/mainline_sep04",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "statevalue_oracle",
+        "lru_ms": 50.33446873373274,
+        "policy_ms": 49.254668473925754,
+        "delta_percent": -2.1452501376722277
+      },
+      {
+        "run": "live_policy_oracle/mainline_sep04",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "statevalue_oracle_no_end",
+        "lru_ms": 50.33446873373274,
+        "policy_ms": 48.97085262928158,
+        "delta_percent": -2.7091099573626876
+      },
+      {
+        "run": "live_policy_mean_duration_replication",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "mean_duration",
+        "lru_ms": 73.1291349438834,
+        "policy_ms": 74.06948603238561,
+        "delta_percent": 1.2858774949598528
+      },
+      {
+        "run": "live_policy_mean_duration_replication",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 73.1291349438834,
+        "policy_ms": 70.84051560498968,
+        "delta_percent": -3.129558883268513
+      },
+      {
+        "run": "live_policy_marginal_window/sep05",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 49.42852051074927,
+        "policy_ms": 50.20154268519642,
+        "delta_percent": 1.5639193050073885
+      },
+      {
+        "run": "live_policy_oracle/sep05_full",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 53.498504120701305,
+        "policy_ms": 54.863393073901534,
+        "delta_percent": 2.5512656393547273
+      },
+      {
+        "run": "live_policy_oracle/sep05_full",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue_oracle",
+        "lru_ms": 53.498504120701305,
+        "policy_ms": 51.26908084154517,
+        "delta_percent": -4.167262834351771
+      },
+      {
+        "run": "live_policy_oracle/mainline_sep05",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 49.598398063002,
+        "policy_ms": 48.22202600189485,
+        "delta_percent": -2.7750332971617886
+      },
+      {
+        "run": "live_policy_oracle/mainline_sep05",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue_oracle",
+        "lru_ms": 49.598398063002,
+        "policy_ms": 47.44403852237156,
+        "delta_percent": -4.343607101773495
+      },
+      {
+        "run": "live_policy_oracle/mainline_sep05",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue_oracle_no_end",
+        "lru_ms": 49.598398063002,
+        "policy_ms": 47.47383544842402,
+        "delta_percent": -4.28353071379296
+      },
+      {
+        "run": "live_policy_oracle/noise_sep05",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 48.251441291843854,
+        "policy_ms": 49.09628246726546,
+        "delta_percent": 1.7509138645448452
+      },
+      {
+        "run": "live_policy_oracle/noise_sep05",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue_oracle_no_end",
+        "lru_ms": 48.251441291843854,
+        "policy_ms": 47.41499968319355,
+        "delta_percent": -1.7335059560007249
+      },
+      {
+        "run": "live_policy_oracle/noise_sep05_rep2",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 49.096957608223114,
+        "policy_ms": 48.365491636407874,
+        "delta_percent": -1.4898397119676665
+      },
+      {
+        "run": "live_policy_oracle/noise_sep05_rep2",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue_oracle_no_end",
+        "lru_ms": 49.096957608223114,
+        "policy_ms": 49.331179790897295,
+        "delta_percent": 0.4770604821243474
+      },
+      {
+        "run": "live_policy_adaptive_ttl/sep04_tier_on",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "fixed_ttl",
+        "lru_ms": 57.61137107037939,
+        "policy_ms": 70.21472950145835,
+        "delta_percent": 21.876511870690262
+      },
+      {
+        "run": "live_policy_adaptive_ttl/sep04_tier_on",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "adaptive_ttl",
+        "lru_ms": 57.61137107037939,
+        "policy_ms": 72.176166291077,
+        "delta_percent": 25.281111957750333
+      },
+      {
+        "run": "live_policy_adaptive_ttl/sep04_tier_on",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "mean_duration",
+        "lru_ms": 57.61137107037939,
+        "policy_ms": 58.508613588249624,
+        "delta_percent": 1.557405250387367
+      },
+      {
+        "run": "live_policy_adaptive_ttl/sep04_tier_on",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 57.61137107037939,
+        "policy_ms": 61.79973626664529,
+        "delta_percent": 7.270032145475747
+      },
+      {
+        "run": "live_policy_adaptive_ttl/sep04_tier_on",
+        "scenario": "heldout_trace",
+        "date": "Sep 4",
+        "kind": "held-out",
+        "policy": "statevalue_oracle_no_end",
+        "lru_ms": 57.61137107037939,
+        "policy_ms": 50.45491108952168,
+        "delta_percent": -12.421957415516482
+      },
+      {
+        "run": "live_policy_adaptive_ttl/sep05_tier_on",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "fixed_ttl",
+        "lru_ms": 46.325055004369155,
+        "policy_ms": 47.31794258744534,
+        "delta_percent": 2.1433057834092883
+      },
+      {
+        "run": "live_policy_adaptive_ttl/sep05_tier_on",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "adaptive_ttl",
+        "lru_ms": 46.325055004369155,
+        "policy_ms": 47.09671903644145,
+        "delta_percent": 1.6657595592698415
+      },
+      {
+        "run": "live_policy_adaptive_ttl/sep05_tier_on",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "mean_duration",
+        "lru_ms": 46.325055004369155,
+        "policy_ms": 48.288448068584934,
+        "delta_percent": 4.238296239541661
+      },
+      {
+        "run": "live_policy_adaptive_ttl/sep05_tier_on",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue",
+        "lru_ms": 46.325055004369155,
+        "policy_ms": 47.09622047084849,
+        "delta_percent": 1.6646833261322769
+      },
+      {
+        "run": "live_policy_adaptive_ttl/sep05_tier_on",
+        "scenario": "heldout_trace",
+        "date": "Sep 5",
+        "kind": "held-out",
+        "policy": "statevalue_oracle_no_end",
+        "lru_ms": 46.325055004369155,
+        "policy_ms": 46.51305927836802,
+        "delta_percent": 0.40583713064372695
+      },
+      {
+        "run": "live_policy_four",
+        "scenario": "uniform",
+        "date": "synthetic",
+        "kind": "synthetic",
+        "policy": "fixed_ttl",
+        "lru_ms": 92.88173930932923,
+        "policy_ms": 92.73788881788884,
+        "delta_percent": -0.1548748898438701
+      },
+      {
+        "run": "live_policy_four",
+        "scenario": "uniform",
+        "date": "synthetic",
+        "kind": "synthetic",
+        "policy": "mean_duration",
+        "lru_ms": 92.88173930932923,
+        "policy_ms": 91.96240725335277,
+        "delta_percent": -0.9897877266431987
+      },
+      {
+        "run": "live_policy_four",
+        "scenario": "uniform",
+        "date": "synthetic",
+        "kind": "synthetic",
+        "policy": "statevalue",
+        "lru_ms": 92.88173930932923,
+        "policy_ms": 90.3097126938519,
+        "delta_percent": -2.7691413130320086
+      },
+      {
+        "run": "live_policy_four",
+        "scenario": "mixed",
+        "date": "synthetic",
+        "kind": "synthetic",
+        "policy": "fixed_ttl",
+        "lru_ms": 83.18288282074111,
+        "policy_ms": 78.5293309406067,
+        "delta_percent": -5.594362352363779
+      },
+      {
+        "run": "live_policy_four",
+        "scenario": "mixed",
+        "date": "synthetic",
+        "kind": "synthetic",
+        "policy": "mean_duration",
+        "lru_ms": 83.18288282074111,
+        "policy_ms": 82.9269659613298,
+        "delta_percent": -0.3076556747411807
+      },
+      {
+        "run": "live_policy_four",
+        "scenario": "mixed",
+        "date": "synthetic",
+        "kind": "synthetic",
+        "policy": "statevalue",
+        "lru_ms": 83.18288282074111,
+        "policy_ms": 76.80096295128654,
+        "delta_percent": -7.672155199534981
+      },
+      {
+        "run": "live_policy_counterbalanced",
+        "scenario": "mixed",
+        "date": "synthetic",
+        "kind": "synthetic",
+        "policy": "statevalue",
+        "lru_ms": 87.55316878887243,
+        "policy_ms": 87.30643862024105,
+        "delta_percent": -0.28180609799097756
+      },
+      {
+        "run": "live_policy_mixed",
+        "scenario": "uniform",
+        "date": "synthetic",
+        "kind": "synthetic",
+        "policy": "statevalue",
+        "lru_ms": 49.4326700475843,
+        "policy_ms": 51.720103098584026,
+        "delta_percent": 4.627371025675564
+      },
+      {
+        "run": "live_policy_mixed",
+        "scenario": "mixed",
+        "date": "synthetic",
+        "kind": "synthetic",
+        "policy": "statevalue",
+        "lru_ms": 40.907481282677814,
+        "policy_ms": 41.45974228352619,
+        "delta_percent": 1.3500244540409545
+      },
+      {
+        "run": "live_policy_mixed_retest",
+        "scenario": "mixed",
+        "date": "synthetic",
+        "kind": "synthetic",
+        "policy": "statevalue",
+        "lru_ms": 89.75949949672213,
+        "policy_ms": 91.37138133761862,
+        "delta_percent": 1.7957785526147463
+      }
+    ],
+    "summary": {
+      "Known returns": {
+        "n": 9,
+        "median_percent": -2.7091099573626876,
+        "held_out_median_percent": -2.7091099573626876,
+        "synthetic_median_percent": 0
+      },
+      "StateValue": {
+        "n": 21,
+        "median_percent": 1.6646833261322769,
+        "held_out_median_percent": 1.7509138645448452,
+        "synthetic_median_percent": 0.5341091780249885
+      },
+      "Mean-duration": {
+        "n": 6,
+        "median_percent": 1.42164137267361,
+        "held_out_median_percent": 2.073757628498629,
+        "synthetic_median_percent": -0.6487217006921897
+      },
+      "Adaptive TTL": {
+        "n": 2,
+        "median_percent": 13.473435758510087,
+        "held_out_median_percent": 13.473435758510087,
+        "synthetic_median_percent": 0
+      },
+      "Fixed TTL": {
+        "n": 5,
+        "median_percent": 2.1433057834092883,
+        "held_out_median_percent": 7.6970933019715915,
+        "synthetic_median_percent": -2.8746186211038247
+      }
+    }
+  },
+  "information": {
+    "statevalue": {
+      "auc": 0.7234748010610079,
+      "restores_avoided": -2,
+      "saved_ms": -0.056687601803181074
+    },
+    "statevalue_oracle_no_end": {
+      "auc": 1.0,
+      "restores_avoided": 14,
+      "saved_ms": 0.3011097129880606
+    },
+    "statevalue_oracle_eps10": {
+      "auc": 0.9063948100092678,
+      "restores_avoided": 12,
+      "saved_ms": 1.0197812977518577
+    },
+    "statevalue_oracle_eps20": {
+      "auc": 0.767840593141798,
+      "restores_avoided": 14,
+      "saved_ms": 1.2706353578929945
+    },
+    "statevalue_oracle_eps30": {
+      "auc": 0.6552363299351252,
+      "restores_avoided": 4,
+      "saved_ms": 0.23584818579062508
+    }
+  },
+  "tier": {
+    "miss_penalty_ms": {
+      "on": [
+        9.901695129358103,
+        12.447265591213686
+      ],
+      "off": [
+        61.83422836863126,
+        72.93108620085857
+      ]
+    },
+    "savings": {
+      "on": {
+        "statevalue_oracle_no_end": {
+          "saved_ms": 0.3011097129880606,
+          "low_ms": -1.52688209588329,
+          "high_ms": 1.6133127464854624,
+          "n": 384,
+          "lru_ms": 48.674199450033484
+        },
+        "statevalue_oracle_eps20": {
+          "saved_ms": 1.2706353578929945,
+          "low_ms": 0.5953274837035375,
+          "high_ms": 1.9359606849320699,
+          "n": 384,
+          "lru_ms": 48.674199450033484
+        },
+        "statevalue_oracle_eps30": {
+          "saved_ms": 0.23584818579062508,
+          "low_ms": -0.45921330941685784,
+          "high_ms": 0.9118194066104479,
+          "n": 384,
+          "lru_ms": 48.674199450033484
+        },
+        "statevalue": {
+          "saved_ms": -0.056687601803181074,
+          "low_ms": -0.7793988443154376,
+          "high_ms": 0.6252570274227764,
+          "n": 384,
+          "lru_ms": 48.674199450033484
+        }
+      },
+      "off": {
+        "statevalue_oracle_no_end": {
+          "saved_ms": 6.922867371031316,
+          "low_ms": 4.002674021952164,
+          "high_ms": 9.833380082757989,
+          "n": 384,
+          "lru_ms": 81.1855898258121
+        },
+        "statevalue_oracle_eps20": {
+          "saved_ms": -2.0370841994008515,
+          "low_ms": -5.152046867200018,
+          "high_ms": 1.0483306480940275,
+          "n": 384,
+          "lru_ms": 81.1855898258121
+        },
+        "statevalue_oracle_eps30": {
+          "saved_ms": -2.8078737062363266,
+          "low_ms": -5.938675364935382,
+          "high_ms": 0.30435498047154397,
+          "n": 384,
+          "lru_ms": 81.1855898258121
+        },
+        "statevalue": {
+          "saved_ms": 0.5540607053262647,
+          "low_ms": -2.010095169680426,
+          "high_ms": 2.995997532707406,
+          "n": 384,
+          "lru_ms": 81.1855898258121
+        }
+      }
+    },
+    "per_run": {
+      "on": {
+        "statevalue_oracle_no_end": [
+          {
+            "saved_ms": 0.8364416086502994,
+            "low_ms": -0.17450026158864299,
+            "high_ms": 1.8237061134035077,
+            "n": 192,
+            "lru_ms": 48.251441291843854
+          },
+          {
+            "saved_ms": -0.23422218267417824,
+            "low_ms": -3.743667029387628,
+            "high_ms": 2.1614717164387307,
+            "n": 192,
+            "lru_ms": 49.096957608223114
+          }
+        ],
+        "statevalue_oracle_eps20": [
+          {
+            "saved_ms": 1.1107463869848289,
+            "low_ms": 0.2175742580827015,
+            "high_ms": 1.9988050820150722,
+            "n": 192,
+            "lru_ms": 48.251441291843854
+          },
+          {
+            "saved_ms": 1.43052432880116,
+            "low_ms": 0.3939764986474377,
+            "high_ms": 2.4494664151764787,
+            "n": 192,
+            "lru_ms": 49.096957608223114
+          }
+        ],
+        "statevalue_oracle_eps30": [
+          {
+            "saved_ms": 0.005809784245987733,
+            "low_ms": -1.0312194378154043,
+            "high_ms": 1.014383575238753,
+            "n": 192,
+            "lru_ms": 48.251441291843854
+          },
+          {
+            "saved_ms": 0.46588658733526245,
+            "low_ms": -0.4803736471027757,
+            "high_ms": 1.4283743876148947,
+            "n": 192,
+            "lru_ms": 49.096957608223114
+          }
+        ],
+        "statevalue": [
+          {
+            "saved_ms": -0.8448411754216067,
+            "low_ms": -1.8443188891978934,
+            "high_ms": 0.1619760199294736,
+            "n": 192,
+            "lru_ms": 48.251441291843854
+          },
+          {
+            "saved_ms": 0.7314659718152446,
+            "low_ms": -0.29604078251092386,
+            "high_ms": 1.7205015028594062,
+            "n": 192,
+            "lru_ms": 49.096957608223114
+          }
+        ]
+      },
+      "off": {
+        "statevalue_oracle_no_end": [
+          {
+            "saved_ms": 6.749816656035061,
+            "low_ms": 2.973698040780922,
+            "high_ms": 10.802793338370975,
+            "n": 192,
+            "lru_ms": 85.80104538365656
+          },
+          {
+            "saved_ms": 7.095918086027571,
+            "low_ms": 2.8488972820923664,
+            "high_ms": 11.692696110306619,
+            "n": 192,
+            "lru_ms": 76.57013426796766
+          }
+        ],
+        "statevalue_oracle_eps20": [
+          {
+            "saved_ms": -1.5054424851162669,
+            "low_ms": -5.678145282824214,
+            "high_ms": 2.754183136858046,
+            "n": 192,
+            "lru_ms": 85.80104538365656
+          },
+          {
+            "saved_ms": -2.568725913685436,
+            "low_ms": -7.370344797285118,
+            "high_ms": 2.3001941857122197,
+            "n": 192,
+            "lru_ms": 76.57013426796766
+          }
+        ],
+        "statevalue_oracle_eps30": [
+          {
+            "saved_ms": -2.3129803594201803,
+            "low_ms": -6.510411888787833,
+            "high_ms": 1.941240230128945,
+            "n": 192,
+            "lru_ms": 85.80104538365656
+          },
+          {
+            "saved_ms": -3.3027670530524724,
+            "low_ms": -8.061015260561058,
+            "high_ms": 1.534376203683981,
+            "n": 192,
+            "lru_ms": 76.57013426796766
+          }
+        ],
+        "statevalue": [
+          {
+            "saved_ms": 0.9101093358670672,
+            "low_ms": -2.26622291423458,
+            "high_ms": 4.275153223716188,
+            "n": 192,
+            "lru_ms": 85.80104538365656
+          },
+          {
+            "saved_ms": 0.19801207478546226,
+            "low_ms": -3.5220269661901207,
+            "high_ms": 4.182668526482303,
+            "n": 192,
+            "lru_ms": 76.57013426796766
+          }
+        ]
+      }
+    }
+  }
+}

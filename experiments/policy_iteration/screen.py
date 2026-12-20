@@ -14,14 +14,19 @@ Splits (cohorts from ``make_cohorts``):
 With --chains the cohorts replay whole tool chains (cohorts-chain-DAY.json).
 
 Usage: python -m experiments.policy_iteration.screen OUT.json SPLIT [--chains] [--only NAME,...]
+       [--set candidates|ablations|baselines] [--gpu-mib N] [--costs PROFILE.json] [--seq SEQUENCES.json]
+       [--day DAY]
+--costs swaps the recovery profile (and bytes per token) used by the scores and the
+latency estimate; --seq refits the sequence model on another calibration dump;
+--day restricts the split to one day's cohorts (to run days in parallel).
 """
 import argparse
 import json
 from pathlib import Path
 
-from experiments.policy_iteration.policies import SequenceModel, scorer
+from experiments.policy_iteration.policies import SequenceModel, history_hook, scorer
 from statevalue.policies.statevalue import RecoveryCosts
-from statevalue.simulation.block_policies import live_scorer, oracle_hook
+from statevalue.simulation.block_policies import live_scorer
 from statevalue.simulation.blocks import replay
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -69,6 +74,16 @@ def candidates(costs, table, seq):
     return out
 
 
+def baselines(costs, table, seq):
+    """Model-free and classic cache policies against the chosen sequence-model policy."""
+    return {"lru": None, "statevalue": live_scorer("statevalue", table, costs),
+            "live_statevalue_seq": live_scorer("statevalue_seq", table, costs, sequence_model=seq),
+            "recency_notool": scorer("recency_notool", costs),
+            "lru2": scorer("lru2", costs), "lfu": scorer("lfu", costs),
+            "pace_rule": scorer("pace_rule", costs),
+            "pace_rule_value": scorer("pace_rule_value", costs, tau=2.0, alpha=1.0)}
+
+
 def ablations(costs, table, seq):
     """The chosen form (disc, tau 2 s, value per MiB) with one signal removed at a time."""
     out = {"lru": None, "statevalue": live_scorer("statevalue", table, costs),
@@ -99,20 +114,29 @@ def estimate_ms(results, costs, tier):
     return total
 
 
-def run(split, only=None, chains=False, which="candidates"):
-    costs = RecoveryCosts(json.loads(COSTS.read_text()))
+def blocks_for(gpu_mib, costs):
+    """vLLM's block count for a KV budget (256 MiB gives the live runs' 585 blocks)."""
+    return int(gpu_mib * 2**20 // (16 * costs.model["kv_bytes_per_token"]))
+
+
+def run(split, only=None, chains=False, which="candidates", gpu_mib=256, costs_path=COSTS, seq_path=SEQUENCES,
+        day=None):
+    costs = RecoveryCosts(json.loads(Path(costs_path).read_text()))
     table = json.loads(TABLE.read_text())
-    seq = SequenceModel(json.loads(SEQUENCES.read_text()))
-    pool = (ablations if which == "ablations" else candidates)(costs, table, seq)
+    seq = SequenceModel(json.loads(Path(seq_path).read_text()))
+    pool = {"candidates": candidates, "ablations": ablations, "baselines": baselines}[which](costs, table, seq)
     names = [n for n in pool if only is None or n in only or n == "lru"]
+    num_blocks = blocks_for(gpu_mib, costs)
     rows = []
-    for day, w in cohorts(split, chains):
-        hook = oracle_hook(w)
+    for cohort_day, w in cohorts(split, chains):
+        if day is not None and cohort_day != day:
+            continue
+        hook = history_hook(w)
         for tier in (True, False):
             for name in names:
-                results, _ = replay(w, pool[name], cpu_tier=tier, before_request=hook)
+                results, _ = replay(w, pool[name], num_blocks=num_blocks, cpu_tier=tier, before_request=hook)
                 returns = [r for r in results if r["turn"]]
-                rows.append(dict(day=day, seed=w["seed"], tier=tier, policy=name, returns=len(returns),
+                rows.append(dict(day=cohort_day, seed=w["seed"], tier=tier, policy=name, returns=len(returns),
                                  misses=sum(r["gpu_hit_tokens"] < r["prefix_tokens"] for r in returns),
                                  missing_tokens=sum(r["prefix_tokens"] - r["gpu_hit_tokens"] for r in returns),
                                  est_ms=estimate_ms(results, costs, tier)))
@@ -146,9 +170,14 @@ if __name__ == "__main__":
     ap.add_argument("split", choices=["dev", "test_std", "test_fresh"])
     ap.add_argument("--only", type=lambda s: set(s.split(",")))
     ap.add_argument("--chains", action="store_true")
-    ap.add_argument("--set", choices=["candidates", "ablations"], default="candidates")
+    ap.add_argument("--set", choices=["candidates", "ablations", "baselines"], default="candidates")
+    ap.add_argument("--gpu-mib", type=int, default=256)
+    ap.add_argument("--costs", type=Path, default=COSTS)
+    ap.add_argument("--seq", type=Path, default=SEQUENCES)
+    ap.add_argument("--day", choices=DAYS)
     args = ap.parse_args()
-    names, rows = run(args.split, args.only, args.chains, args.set)
+    names, rows = run(args.split, args.only, args.chains, args.set, args.gpu_mib, args.costs, args.seq, args.day)
     text = summarize(names, rows)
-    args.out.write_text(json.dumps(dict(split=args.split, chains=args.chains, rows=rows), indent=0))
+    args.out.write_text(json.dumps(dict(split=args.split, chains=args.chains, gpu_mib=args.gpu_mib, set=args.set,
+                                        costs=str(args.costs), seq=str(args.seq), day=args.day, rows=rows), indent=0))
     print(text)

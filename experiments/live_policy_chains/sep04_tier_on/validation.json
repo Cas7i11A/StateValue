@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "completed_requests": 6894,
+  "measurement_requests": 5862,
+  "warmup_requests": 1032,
+  "returning_requests": 5574,
+  "verified_cpu_logs": 6894,
+  "cpu_tier": "lmcache",
+  "source_hashes_verified": 53,
+  "functional_checks_passed": false,
+  "zero_preemptions": true,
+  "exact_token_accounting": true,
+  "paired_inputs_verified": true,
+  "measurement_jit_warning_lines": 0
+}

@@ -9,12 +9,36 @@ controller uses.
 import math
 
 from statevalue.policies.sequence_model import EPS, NO_TOOL, SequenceModel, sequence_score  # noqa: F401
-from statevalue.simulation.block_policies import recovery_terms
+from statevalue.simulation.block_policies import oracle_hook, recovery_terms
 
 
 def per_byte(c, costs):
     saving, size = recovery_terms(c, costs)
     return max(saving, EPS) / size
+
+
+def history_hook(workload):
+    """``oracle_hook`` plus each context's request times (``access_s``), which the
+    model-free baselines (LRU-2, LFU) read. Other scorers ignore the extra field."""
+    base = oracle_hook(workload)
+
+    def hook(position, event, contexts):
+        base(position, event, contexts)
+        contexts[event["context"]].extra.setdefault("access_s", []).append(event["order_time_s"])
+    return hook
+
+
+def pace_wait(c, t):
+    """Model-free remaining-wait guess from the session's own pace: the previous
+    completed gap minus the time already waited; once overdue, as long again as
+    already waited; no previous gap yet, the time already waited (recency).
+    A response without tool calls is expected never to return."""
+    if c.tool_type == NO_TOOL:
+        return math.inf
+    gap = c.extra.get("last_gap_s")
+    if gap is None or t >= gap:
+        return t
+    return gap - t
 
 
 def scorer(name, costs, model=None, *, h=10.0, alpha=1.0, use_tool=True, use_pace=True, tau=10.0, form=None,
@@ -41,6 +65,17 @@ def scorer(name, costs, model=None, *, h=10.0, alpha=1.0, use_tool=True, use_pac
                 s = value / (1.0 + t / tau)
             elif name == "recency_notool":              # recency, but a no-tool response goes first
                 s = (1e-6 if c.tool_type == NO_TOOL else 1.0) / (1.0 + t)
+            elif name == "lru2":                        # LRU-K, K = 2: oldest second-last request first;
+                access = c.extra.get("access_s", ())    # fewer than two requests: first, by recency
+                s = 1.0 / (1.0 + now - access[-2]) if len(access) >= 2 else 1e-9 / (1.0 + t)
+            elif name == "lfu":                         # fewest requests first, ties by recency
+                s = len(c.extra.get("access_s", ())) + 1.0 / (1.0 + t)
+            elif name == "pace_rule":                   # longest model-free remaining wait first
+                r = pace_wait(c, t)
+                s = 1e-9 / (1.0 + t) if r == math.inf else 1.0 / (1.0 + r)
+            elif name == "pace_rule_value":             # the same wait, discounted as the model is, x value
+                r = pace_wait(c, t)
+                s = 0.0 if r == math.inf else math.exp(-r / tau) * value
             elif name == "model":                       # P(return within h | t, features) x value
                 p = model.p(t, h, c.tool_type, c.extra.get("last_gap_s"), use_tool, use_pace)
                 s = p * value

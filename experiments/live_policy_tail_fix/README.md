@@ -45,3 +45,25 @@ If the tail fix closes the gap to LRU, the long-wait fallback explains part
 of the loss. If it still trails LRU, the remaining gap comes from the table
 ranking worse than recency even within short waits (offline AUC 0.67 versus
 0.75 for waits under 10 s).
+
+## Result (job 14534761, node ins094, 2026-12-19)
+
+Both runs passed token accounting, input pairing and source checks.
+
+The tail fix leaves placement essentially unchanged. Against LRU's 120 misses:
+
+| Run | StateValue misses | Tail fix misses | Miss→hit / hit→miss (both) | Identical token split |
+| --- | ---: | ---: | ---: | ---: |
+| CPU tier | 122 | 122 | 14 / 16 | 286 of 288 requests |
+| No tier | 124 | 124 | 14 / 18 | 288 of 288 requests |
+
+So the 0.84 long-wait fallback is not why the fitted policy trails LRU. Its
+offline AUC gain most likely comes from sessions whose blocks had already
+left the GPU, where the score no longer picks a victim. The remaining gap is
+the table ranking worse than recency on short waits.
+
+The latency numbers of the CPU-tier run are not comparable with earlier
+runs: on this node an LRU GPU hit took 89 ms against 42 ms on 2026-12-10, and
+the miss penalty was 27 ms against 10 ms. The no-tier run matches earlier
+timing (LRU mean 76.2 ms against 76.8 ms). Placement does not depend on
+timing, so the miss counts above stand. See `path_decomposition/`.

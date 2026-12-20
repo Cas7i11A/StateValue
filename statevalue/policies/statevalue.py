@@ -127,15 +127,23 @@ def fit(rows, horizon_s=10, ages=AGES, min_gaps=20, min_sessions=3):
                              "batch target is one next-request gap, not min/max of reported tool latencies"])
 
 
-def predict(model, tool, elapsed_s, previous_gap_s=None, *, use_history=True):
+def predict(model, tool, elapsed_s, previous_gap_s=None, *, use_history=True, tail="constant"):
+    """tail="constant" (the original rule) returns the pooled base rate beyond the
+    last landmark or when no level is supported. tail="last" instead uses the
+    latest supported landmark at or below the elapsed time, so a long wait never
+    looks likelier to return than a shorter one."""
     nonnegative(elapsed_s, "elapsed_s")
+    if tail not in ("constant", "last"):
+        raise ValueError("tail must be 'constant' or 'last'")
     bucket = history_bucket(previous_gap_s)
-    age = model["ages_s"][bisect_right(model["ages_s"], elapsed_s) - 1]
+    ages = model["ages_s"]
+    index = bisect_right(ages, elapsed_s) - 1
     levels = [("tool_history", tool, bucket)] if use_history and previous_gap_s is not None else []
     levels += [("tool", tool, "*"), ("pooled", "*", "*")]
     # Beyond the last landmark there is no age-conditioned support. Never turn
     # an empty risk set into zero probability or silently extrapolate the tail.
-    if elapsed_s <= model["ages_s"][-1]:
+    candidates = ([ages[index]] if elapsed_s <= ages[-1] else []) if tail == "constant" else ages[index::-1]
+    for age in candidates:
         for level, t, b in levels:
             cell = model["cells"].get(cell_key(level, t, b, age))
             if cell and cell["supported"]:

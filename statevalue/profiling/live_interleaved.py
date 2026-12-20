@@ -261,6 +261,7 @@ def figures(result, output):
                  statevalue_oracle_eps20='Oracle, 20% labels flipped',
                  statevalue_oracle_eps30='Oracle, 30% labels flipped',
                  statevalue_no_size='StateValue without size normalization',
+                 statevalue_tail_fix='StateValue with tail fix',
                  statevalue_fixed_probability='StateValue with fixed probability',
                  statevalue_full_prefix='StateValue + whole prefix bonus')
     mixes = result['config']['scenarios']
@@ -280,7 +281,7 @@ def figures(result, output):
                ncol=len(policies), frameon=False, fontsize=9)
     ax=axes[1,0]
     labels=[]; gpu=[]; cpu=[]
-    short_names = dict(lru='LRU', statevalue='SV', fixed_ttl='TTL', adaptive_ttl='Adapt TTL', mean_duration='Mean', statevalue_no_size='SV without size',
+    short_names = dict(lru='LRU', statevalue='SV', fixed_ttl='TTL', adaptive_ttl='Adapt TTL', mean_duration='Mean', statevalue_no_size='SV without size', statevalue_tail_fix='SV tail fix',
                        statevalue_score_only='LRU + scoring',
                        statevalue_marginal='Marginal SV',
                        statevalue_oracle='Oracle SV',

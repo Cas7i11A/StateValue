@@ -4,7 +4,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from statevalue.cache.live_priority import FULL_PREFIX_POLICY, MARGINAL_POLICY, ORACLE_NO_END_POLICY, ORACLE_POLICY, SCORING_ONLY_POLICY, LivePriority
+from statevalue.cache.live_priority import FULL_PREFIX_POLICY, MARGINAL_POLICY, ORACLE_NO_END_POLICY, ORACLE_POLICY, SCORING_ONLY_POLICY, TAIL_FIX_POLICY, LivePriority
 from statevalue.demos.live_recovery import invalidate_prefix_tail
 from statevalue.policies.statevalue import fit
 
@@ -202,12 +202,27 @@ class LivePriorityTest(unittest.TestCase):
                 probabilities = {("fast", 0.0): 0.9, ("fast", 10.0): 0.1,
                                  ("slow", 0.0): 0.5}
                 with patch("statevalue.cache.live_priority.predict",
-                           side_effect=lambda model, tool, age, history: {
+                           side_effect=lambda model, tool, age, history, **kw: {
                                "probability": probabilities[(tool, age)]}) as predict:
                     control.allocate(2)
                 self.assertEqual(control.records[0]["selected"][1]["context"], victim)
                 self.assertEqual([(c.args[1], c.args[2]) for c in predict.call_args_list],
                                  list(zip(("fast", "slow"), ages)))
+
+    def test_tail_fix_keeps_last_landmark_beyond_the_age_grid(self):
+        # A has waited 500 s, past the last landmark; B has just gone idle.
+        for policy, tail in (("statevalue", "constant"), (TAIL_FIX_POLICY, "last")):
+            with self.subTest(policy=policy):
+                control, contexts, _ = fixture()
+                control.clock = lambda: 500.0
+                control.reset(policy, contexts)
+                control.contexts["A"]["idle_since"] = 0.0
+                control.contexts["B"]["idle_since"] = 500.0
+                control.owners = {1: ("A", "A"), 2: ("B", "B")}
+                with patch("statevalue.cache.live_priority.predict",
+                           side_effect=lambda model, tool, age, history, tail: {"probability": 0.5}) as predict:
+                    control.allocate(2)
+                self.assertEqual({c.kwargs["tail"] for c in predict.call_args_list}, {tail})
 
     def test_full_prefix_bonus_is_charged_once_in_a_block_batch(self):
         control, _, _ = fixture()

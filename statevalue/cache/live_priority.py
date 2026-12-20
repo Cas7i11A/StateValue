@@ -14,6 +14,9 @@ from statevalue.policies.statevalue import nonnegative, predict
 
 FULL_PREFIX_POLICY = "statevalue_full_prefix"
 SCORING_ONLY_POLICY = "statevalue_score_only"
+# Same as statevalue, but beyond the last landmark age (120 s) it keeps the
+# last landmark's probability instead of falling back to the pooled base rate.
+TAIL_FIX_POLICY = "statevalue_tail_fix"
 ORACLE_POLICY = "statevalue_oracle"
 # Oracle return times within a session, but no knowledge of session end:
 # after a context's final replayed request it falls back to the fitted forecast.
@@ -32,7 +35,7 @@ MARGINAL_AUDIT_WINDOWS = (128, 256)
 # Chosen before replay from the approximate lower end of the measured
 # nonzero allocation-to-ready intervals. This is a heuristic bonus.
 FULL_PREFIX_RESTORE_BONUS_MS = 10.0
-SCORED_POLICIES = ("statevalue", "statevalue_no_size", "statevalue_fixed_probability",
+SCORED_POLICIES = ("statevalue", "statevalue_no_size", "statevalue_fixed_probability", TAIL_FIX_POLICY,
                    FULL_PREFIX_POLICY, SCORING_ONLY_POLICY, ORACLE_POLICY, ORACLE_NO_END_POLICY, *ORACLE_NOISE, "mean_duration")
 
 
@@ -159,7 +162,8 @@ class LivePriority:
                             probability = 1.0 - probability
                     else:
                         forecast_age = 0.0 if self.policy == "statevalue_fixed_probability" else elapsed
-                        forecast = predict(self.model, c["tool_type"], forecast_age, c.get("previous_gap_s"))
+                        forecast = predict(self.model, c["tool_type"], forecast_age, c.get("previous_gap_s"),
+                                           tail="last" if self.policy == TAIL_FIX_POLICY else "constant")
                         probability = forecast["probability"]
                     scores[key] = probability * saving / (1.0 if self.policy == "statevalue_no_size" else size)
                     if self.policy == FULL_PREFIX_POLICY and c.get("cpu_copy"):

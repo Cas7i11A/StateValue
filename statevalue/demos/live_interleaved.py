@@ -19,7 +19,7 @@ from statevalue.baselines.workload import synthetic_tokens, digest
 from statevalue.cache.live_priority import (
     FULL_PREFIX_POLICY, FULL_PREFIX_RESTORE_BONUS_MS, LivePriority, MARGINAL_POLICY,
     MARGINAL_AUDIT_WINDOWS, MARGINAL_MIN_SAVING_MS, MARGINAL_RESTORE_ENTRY_MS, MARGINAL_RESTORE_MS_PER_TOKEN,
-    MARGINAL_WINDOW_BLOCKS, ORACLE_NO_END_POLICY, ORACLE_POLICIES, ORACLE_POLICY, SCORING_ONLY_POLICY,
+    MARGINAL_WINDOW_BLOCKS, ORACLE_NO_END_POLICY, ORACLE_POLICIES, ORACLE_POLICY, SCORING_ONLY_POLICY, TAIL_FIX_POLICY,
 )
 from statevalue.cache.cpu_tier import CpuTier, cpu_budget_bytes, split_cached_tokens
 from statevalue.cache.actions import l1_state
@@ -556,7 +556,7 @@ def main():
     parser.add_argument("--mixes", nargs="+", choices=("uniform", "mixed"), default=["uniform", "mixed"])
     parser.add_argument("--arm-order", choices=("rotate", "listed", "counterbalanced"), default="rotate")
     parser.add_argument("--policies", nargs="+", choices=("lru", "statevalue", "statevalue_no_size",
-                        "statevalue_fixed_probability", FULL_PREFIX_POLICY, SCORING_ONLY_POLICY,
+                        "statevalue_fixed_probability", TAIL_FIX_POLICY, FULL_PREFIX_POLICY, SCORING_ONLY_POLICY,
                         MARGINAL_POLICY, *ORACLE_POLICIES, *LIVE_BASELINE_POLICIES),
                         default=["lru", "statevalue"])
     parser.add_argument("--reference-policy", choices=("lru", "statevalue"), default="lru")

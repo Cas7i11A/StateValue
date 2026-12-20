@@ -86,6 +86,12 @@ class StateValueTest(unittest.TestCase):
         model = fit(data, ages=[0, 1, 2], min_gaps=1, min_sessions=1)
         self.assertEqual(predict(model, "fast", 1.5)["landmark_s"], 1)
         self.assertEqual(predict(model, "fast", 2)["source"], "constant_fallback")
+        last = predict(model, "fast", 1)
+        for elapsed in (2, 500):
+            clamped = predict(model, "fast", elapsed, tail="last")
+            self.assertEqual((clamped["probability"], clamped["landmark_s"]), (last["probability"], 1))
+        with self.assertRaises(ValueError):
+            predict(model, "fast", 0, tail="other")
         with self.assertRaises(ValueError):
             predict(model, "fast", float("nan"))
 

@@ -10,7 +10,6 @@ from unittest.mock import patch
 
 from statevalue.baselines.runner import acceptance, delta, metric_values, retrieved_tokens
 from statevalue.baselines.workload import BASELINE, common_prefix, load_workload, prepare_probe, prepare_trace
-from statevalue.baselines.compare import compare
 from statevalue.workloads.replay import stream_request
 
 
@@ -70,20 +69,6 @@ class WorkloadTest(unittest.TestCase):
 
 
 class MeasurementTest(unittest.TestCase):
-    def test_comparison_rejects_changed_seed_and_requires_repeat_for_completion(self):
-        def run(budget, restore):
-            config = dict.fromkeys(("baseline", "workload_sha256", "cpu_cache_bytes", "cpu_eviction", "gpu_eviction",
-                                    "model", "clients", "time_scale", "output_tokens", "ignore_eos", "min_tokens", "source_sha256"), "same")
-            config.update(gpu_kv_bytes=budget, seed=42, expectation="pressure" if restore else "no-pressure")
-            return dict(path="test", lifecycle=dict(cold_start=True),
-                        config=config,
-                        summary=dict(retrieved_tokens=restore, acceptance=dict(passed=True)))
-        small, large, repeat = run(256, 4096), run(12000, 0), run(256, 4096)
-        self.assertFalse(compare(small, large)["baseline_acceptance_complete"])
-        self.assertTrue(compare(small, large, repeat)["baseline_acceptance_complete"])
-        repeat["config"]["seed"] = 43
-        self.assertFalse(compare(small, large, repeat)["comparison_passed"])
-
     def test_missing_metrics_are_not_zero_and_resets_are_unknown(self):
         before = metric_values('vllm:num_preemptions_total{engine="0"} 3\n')
         after = metric_values('vllm:num_preemptions_total{engine="0"} 4\n')

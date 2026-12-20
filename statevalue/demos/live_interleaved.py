@@ -560,7 +560,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--plan", type=Path, default=PROJECT_ROOT / "runs/plans/native-lru-probe-v2.json")
-    parser.add_argument("--return-model", type=Path, default=PROJECT_ROOT / "experiments/statevalue_policy/return_model.json")
+    parser.add_argument("--return-model", type=Path, default=PROJECT_ROOT / "runs/live-policy/four-logical-02/fitted-return-model.json")
     parser.add_argument("--costs", type=Path, default=PROJECT_ROOT / "experiments/recovery_cost_profile/results.json")
     parser.add_argument("--model-from", type=Path,
                         help="Plan whose model fields replace those of --plan; its token IDs must match")

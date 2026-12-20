@@ -1,0 +1,44 @@
+date,kind,run,scenario,policy,lru_ms,policy_ms
+Sep 1,held-out,live_policy_heldout_trace,heldout_trace,statevalue,78.1235,80.3849
+Sep 2,held-out,live_policy_full_prefix,heldout_trace,statevalue,88.8396,81.3416
+Sep 3,held-out,live_policy_final_budget/256mib,heldout_trace,statevalue,83.5441,89.7499
+Sep 3,held-out,live_policy_scoring_overhead,heldout_trace,statevalue,173.7269,192.2920
+Sep 3,held-out,live_policy_marginal_window/sep03,heldout_trace,statevalue,52.0642,53.0676
+Sep 4,held-out,live_policy_heldout_four,heldout_trace,fixed_ttl,76.4192,82.3013
+Sep 4,held-out,live_policy_heldout_four,heldout_trace,mean_duration,76.4192,78.3985
+Sep 4,held-out,live_policy_heldout_four,heldout_trace,statevalue,76.4192,80.9712
+Sep 4,held-out,live_policy_oracle/mainline_sep04,heldout_trace,statevalue,50.3345,50.1931
+Sep 4,held-out,live_policy_oracle/mainline_sep04,heldout_trace,statevalue_oracle,50.3345,49.2547
+Sep 4,held-out,live_policy_oracle/mainline_sep04,heldout_trace,statevalue_oracle_no_end,50.3345,48.9709
+Sep 5,held-out,live_policy_mean_duration_replication,heldout_trace,mean_duration,73.1291,74.0695
+Sep 5,held-out,live_policy_mean_duration_replication,heldout_trace,statevalue,73.1291,70.8405
+Sep 5,held-out,live_policy_marginal_window/sep05,heldout_trace,statevalue,49.4285,50.2015
+Sep 5,held-out,live_policy_oracle/sep05_full,heldout_trace,statevalue,53.4985,54.8634
+Sep 5,held-out,live_policy_oracle/sep05_full,heldout_trace,statevalue_oracle,53.4985,51.2691
+Sep 5,held-out,live_policy_oracle/mainline_sep05,heldout_trace,statevalue,49.5984,48.2220
+Sep 5,held-out,live_policy_oracle/mainline_sep05,heldout_trace,statevalue_oracle,49.5984,47.4440
+Sep 5,held-out,live_policy_oracle/mainline_sep05,heldout_trace,statevalue_oracle_no_end,49.5984,47.4738
+Sep 5,held-out,live_policy_oracle/noise_sep05,heldout_trace,statevalue,48.2514,49.0963
+Sep 5,held-out,live_policy_oracle/noise_sep05,heldout_trace,statevalue_oracle_no_end,48.2514,47.4150
+Sep 5,held-out,live_policy_oracle/noise_sep05_rep2,heldout_trace,statevalue,49.0970,48.3655
+Sep 5,held-out,live_policy_oracle/noise_sep05_rep2,heldout_trace,statevalue_oracle_no_end,49.0970,49.3312
+Sep 4,held-out,live_policy_adaptive_ttl/sep04_tier_on,heldout_trace,fixed_ttl,57.6114,70.2147
+Sep 4,held-out,live_policy_adaptive_ttl/sep04_tier_on,heldout_trace,adaptive_ttl,57.6114,72.1762
+Sep 4,held-out,live_policy_adaptive_ttl/sep04_tier_on,heldout_trace,mean_duration,57.6114,58.5086
+Sep 4,held-out,live_policy_adaptive_ttl/sep04_tier_on,heldout_trace,statevalue,57.6114,61.7997
+Sep 4,held-out,live_policy_adaptive_ttl/sep04_tier_on,heldout_trace,statevalue_oracle_no_end,57.6114,50.4549
+Sep 5,held-out,live_policy_adaptive_ttl/sep05_tier_on,heldout_trace,fixed_ttl,46.3251,47.3179
+Sep 5,held-out,live_policy_adaptive_ttl/sep05_tier_on,heldout_trace,adaptive_ttl,46.3251,47.0967
+Sep 5,held-out,live_policy_adaptive_ttl/sep05_tier_on,heldout_trace,mean_duration,46.3251,48.2884
+Sep 5,held-out,live_policy_adaptive_ttl/sep05_tier_on,heldout_trace,statevalue,46.3251,47.0962
+Sep 5,held-out,live_policy_adaptive_ttl/sep05_tier_on,heldout_trace,statevalue_oracle_no_end,46.3251,46.5131
+synthetic,synthetic,live_policy_four,uniform,fixed_ttl,92.8817,92.7379
+synthetic,synthetic,live_policy_four,uniform,mean_duration,92.8817,91.9624
+synthetic,synthetic,live_policy_four,uniform,statevalue,92.8817,90.3097
+synthetic,synthetic,live_policy_four,mixed,fixed_ttl,83.1829,78.5293
+synthetic,synthetic,live_policy_four,mixed,mean_duration,83.1829,82.9270
+synthetic,synthetic,live_policy_four,mixed,statevalue,83.1829,76.8010
+synthetic,synthetic,live_policy_counterbalanced,mixed,statevalue,87.5532,87.3064
+synthetic,synthetic,live_policy_mixed,uniform,statevalue,49.4327,51.7201
+synthetic,synthetic,live_policy_mixed,mixed,statevalue,40.9075,41.4597
+synthetic,synthetic,live_policy_mixed_retest,mixed,statevalue,89.7595,91.3714

@@ -1,11 +1,8 @@
-"""Convert FreeInference raw session JSONL into a small closed-loop replay plan."""
-import argparse
-from collections import Counter
+"""Read FreeInference raw session JSONL and convert sessions into tool-chain segments."""
 from contextlib import contextmanager
 import gzip
 import hashlib
 import io
-import json
 import math
 from pathlib import Path
 
@@ -123,102 +120,3 @@ def extract_segments(session, excluded_transitions):
             run.append(right)
     finish()
     return segments
-
-
-def load_plan(path):
-    plan = json.loads(Path(path).read_text())
-    if not isinstance(plan, dict) or plan.get("schema_version") != 1 or not isinstance(plan.get("sessions"), list) or not plan["sessions"]:
-        raise ValueError("Expected a nonempty replay plan with schema_version=1")
-    seen = set()
-    for session in plan["sessions"]:
-        if not isinstance(session, dict):
-            raise ValueError("Replay sessions must be objects")
-        cid = session.get("session_id")
-        if not isinstance(cid, str) or not cid or cid in seen:
-            raise ValueError("Replay session IDs must be nonempty and unique")
-        seen.add(cid)
-        if not number(session.get("arrival_offset_s")):
-            raise ValueError("Invalid arrival offset")
-        steps = session.get("steps")
-        if not isinstance(steps, list) or len(steps) < 2:
-            raise ValueError("Each replay session needs at least two steps")
-        for step in steps[:-1]:
-            if not isinstance(step, dict) or not number(step.get("gap_after_s")):
-                raise ValueError("Invalid gap_after_s")
-        if not isinstance(steps[-1], dict) or steps[-1].get("gap_after_s") is not None:
-            raise ValueError("Final step must have null gap_after_s")
-    return plan
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("inputs", type=Path, nargs="+", help="Raw JSONL, JSONL.gz or JSONL.zst files")
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--max-sessions", type=int, default=32)
-    parser.add_argument("--selection-mode", choices=["segments", "whole-session"],
-                        default="segments", help="Extract tool-chain segments (default), or strict whole sessions")
-    args = parser.parse_args()
-    if args.max_sessions < 1:
-        parser.error("max-sessions must be positive")
-    if args.output.exists():
-        parser.error("Output already exists")
-    sessions, seen, excluded, sources = [], set(), Counter(), []
-    excluded_transitions = Counter()
-    source_count = contributing_count = 0
-    # Scan all supplied files so selection is chronological, not file-order based.
-    for path in args.inputs:
-        sources.append(dict(path=str(path), sha256=file_sha256(path)))
-        with open_trace(path) as stream:
-            for line in stream:
-                if not line.strip():
-                    continue
-                source_count += 1
-                try:
-                    raw = json.loads(line)
-                    candidates = (extract_segments(raw, excluded_transitions)
-                                  if args.selection_mode == "segments" else [convert_session(raw)])
-                except json.JSONDecodeError:
-                    excluded["invalid_json"] += 1
-                    continue
-                except ValueError as exc:
-                    excluded[str(exc)] += 1
-                    continue
-                if not candidates:
-                    excluded["no_eligible_segments"] += 1
-                contributed = False
-                for session in candidates:
-                    if session["session_id"] in seen:
-                        excluded["duplicate_replay_unit"] += 1
-                        continue
-                    seen.add(session["session_id"])
-                    sessions.append(session)
-                    contributed = True
-                contributing_count += contributed
-    eligible = len(sessions)
-    sessions.sort(key=lambda s: (s["source_start_ms"], s["session_id"]))
-    sessions = sessions[:args.max_sessions]
-    if not sessions:
-        parser.error(f"No eligible replay units: {dict(excluded)}; rejected transitions: {dict(excluded_transitions)}")
-    origin = sessions[0]["source_start_ms"]
-    for session in sessions:
-        session["arrival_offset_s"] = (session["source_start_ms"] - origin) / 1000
-    plan = dict(schema_version=1, workload="trace_gap_closed_loop",
-                source_dataset="harvardMadsys/freeinference_agentic_trace",
-                source_license="CC-BY-4.0", sources=sources,
-                selection=dict(mode=args.selection_mode,
-                               unit="tool_chain_segment" if args.selection_mode == "segments" else "whole_session",
-                               source_records=source_count, contributing_source_records=contributing_count,
-                               eligible_sessions=eligible, selected_sessions=len(sessions),
-                               omitted_by_limit=eligible - len(sessions), excluded=dict(excluded),
-                               excluded_transitions=dict(excluded_transitions)),
-                note="Synthetic contents and lengths; observed request gaps are not isolated tool runtimes.",
-                sessions=sessions)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("x") as stream:
-        json.dump(plan, stream, indent=2)
-        stream.write("\n")
-    print(json.dumps(dict(output=str(args.output), selection=plan["selection"]), indent=2))
-
-
-if __name__ == "__main__":
-    main()

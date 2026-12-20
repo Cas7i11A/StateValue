@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run on the StateValue VM. Services stay in the foreground.
-# Usage: bash statevalue.sh {lmcache|vllm|health|smoke}
+# Serve vLLM (+ LMCache CPU tier) over HTTP on a GPU host. Services stay in the foreground.
+# Usage: bash statevalue.sh {lmcache|vllm|health}
 # Optional: STATEVALUE_DIR=/path/to/statevalue bash statevalue.sh lmcache
 set -euo pipefail
 
@@ -9,19 +9,15 @@ project_dir="${STATEVALUE_DIR:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pw
 
 usage() {
   cat <<'EOF'
-Usage: bash statevalue.sh {lmcache|vllm|health|smoke}
+Usage: bash statevalue.sh {lmcache|vllm|health}
 
 Terminal A: bash statevalue.sh lmcache
 Terminal B: bash statevalue.sh vllm
 Terminal C: bash statevalue.sh health
-Terminal C: bash statevalue.sh smoke
 
-Start the GCP VM and connect via SSH first.
 Wait for LMCache to start before starting vLLM.
 Run health until it reports HTTP 200 before running experiments.
 Stop vLLM with Ctrl+C, then stop LMCache with Ctrl+C.
-Finally stop the VM in GCP; closing SSH does not stop the VM.
-Smoke uses scripts/tool_gap_harness.py.
 LMCache and vLLM output is shown in the terminal and saved under logs/.
 Override the project directory with STATEVALUE_DIR if needed.
 Set STATEVALUE_KV_CACHE_BYTES to bound the vLLM KV pool (e.g. 268435456).
@@ -34,7 +30,7 @@ EOF
 
 case "$action" in
   help|-h|--help) usage; exit 0 ;;
-  lmcache|vllm|health|smoke) ;;
+  lmcache|vllm|health) ;;
   *) usage >&2; exit 2 ;;
 esac
 
@@ -129,27 +125,5 @@ case "$action" in
       "${kv_args[@]}" \
       "${revision_args[@]}" \
       "${connector_args[@]}"
-    ;;
-  smoke)
-    check_health
-    harness=scripts/tool_gap_harness.py
-    if [[ ! -f "$harness" ]]; then
-      echo 'Missing scripts/tool_gap_harness.py in the project directory.' >&2
-      exit 1
-    fi
-    mkdir -p runs
-    output="runs/smoke-$(date -u +%Y%m%dT%H%M%SZ)-$$"
-    if [[ -e "$output" ]]; then
-      echo "Output already exists: $output" >&2
-      exit 1
-    fi
-    echo "Output: $output"
-    exec python "$harness" \
-      --clients 4 \
-      --rounds 3 \
-      --gap-seconds 2 \
-      --prefix-lines 32 \
-      --max-tokens 64 \
-      --output "$output"
     ;;
 esac

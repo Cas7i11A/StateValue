@@ -1,5 +1,0 @@
-scenario,seed,policy,reference_policy,pair_round,first_policy,ttft_mean_saving_ms,ttft_mean_saving_percent,ttft_p95_saving_ms,latency_mean_saving_ms,gpu_prefix_change_pp
-heldout_trace,42,statevalue,lru,0,lru,-1.8722493841778487,-3.462766898704152,2.136469352990389,-0.5432024336187169,1.5966112740306286
-heldout_trace,42,statevalue_marginal,lru,0,lru,6.116619464592077,11.312823811267968,13.925449922680855,6.234516695258208,0.0
-heldout_trace,42,statevalue,lru,1,statevalue_marginal,-2.0164344168733805,-3.9377417954523377,2.0534894429147243,-1.6702417196938768,1.5966112740306286
-heldout_trace,42,statevalue_marginal,lru,1,statevalue_marginal,-0.19748753402382135,-0.3856584227580404,5.393801722675562,5.033883760916069,0.0

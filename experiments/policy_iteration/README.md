@@ -5,10 +5,10 @@ Tools for screening eviction policies offline, then confirming the best on GPU.
 * `statevalue/simulation/blocks.py` replays the live vLLM 0.30 prefix cache
   block by block: the free-queue order, tail-first release, the null block,
   LMCache's split restore allocation, and the scored policies' persistent
-  re-sort. `validate_sim.py` compares it with live raw runs. On the six live
-  runs below, all 168 trials match in every allocation's victims and every
-  request's GPU hit tokens (tier on and off; LRU, StateValue, tail fix, oracle,
-  no-end oracle, noisy oracles).
+  re-sort. `validate_sim.py` compares it with live raw runs: all 168 trials of
+  six three-request runs (tier on and off; LRU, StateValue, oracle and noisy
+  oracle arms) and every trial of the four whole-chain runs match in every
+  allocation's victims and every request's GPU hit tokens.
 * `statevalue/simulation/block_policies.py` reproduces each live policy's
   score and the per-request fields the runner sets.
 * `make_cohorts.py` builds every 16-session cohort a trace day allows, with
@@ -23,7 +23,17 @@ Tools for screening eviction policies offline, then confirming the best on GPU.
 Splits: `dev` is Sep 1–3 plus Sep 4 cohorts 45 and up; `test_std` is Sep 4–5
 cohorts 42–44 (the live cohorts); `test_fresh` is Sep 5 cohorts 45 and up.
 
-Raw inputs and screen outputs live in `runs/sim/` (not tracked).
+Raw inputs and screen outputs live in `runs/sim/` (not tracked). From the
+repository root, on a CPU node:
+
+```bash
+trace=freeinference_trace/release/2026-08-30_2026-09-05/traces
+python -m experiments.policy_iteration.make_cohorts --full-chains runs/sim 2026-09-0{1,2,3,4,5}
+python -m experiments.policy_iteration.dump_sequences runs/sim/seq-2026-08-30.json $trace/2026-08-30.jsonl.zst
+python -m experiments.policy_iteration.screen runs/sim/screen-chain-dev.json dev --chains
+python -m experiments.policy_iteration.validate_sim RUN_DIR      # a raw live run
+sbatch experiments/policy_iteration/extra_job.sh                 # baselines, calibration days, 14B
+```
 
 ## Findings
 

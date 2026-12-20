@@ -1,5 +1,0 @@
-tool,policy,returns,returns_restored,cpu_restore_tokens,return_ttft_mean_ms
-*Search,statevalue,96,40,101600,78.03539632974814
-*Search,statevalue_fixed_probability,96,40,99392,74.40637140825856
-*Wait/Poll,statevalue,96,68,138944,81.33990173519123
-*Wait/Poll,statevalue_fixed_probability,96,58,141152,79.5546652637616

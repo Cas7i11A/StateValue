@@ -1,4 +1,4 @@
-"""Pilot-only policy ordering of vLLM's real, zero-reference free GPU blocks.
+"""Policy ordering of vLLM's zero-reference free GPU blocks (the live eviction hook).
 
 No installed vLLM files are changed. Only the owned engine instance is wrapped.
 The pilot requires independent full-attention prefixes and a single KV group.

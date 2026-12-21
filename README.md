@@ -153,7 +153,9 @@ the SHA-256 of every input (trace days, cohort plan, fitted return model, cost p
 every report and replay output, the pinned tool versions, the machines, and the resource budgets
 (about 48 GPU-hours in total, 5.3 of them for the whole-chain test). It is generated from the
 reports by `python scripts/make_manifest.py`; `--check` fails if it is out of date. Each
-`results.json` also stores the SHA-256 of the source files that produced it.
+`results.json` also stores the SHA-256 of the source files that produced it. For the whole-chain
+runs these match the code at commit `b2aec4a`; later commits only removed unused code, edited
+docstrings and changed one command-line default (`git diff b2aec4a -- statevalue statevalue.sh`).
 
 ## Where each result comes from
 

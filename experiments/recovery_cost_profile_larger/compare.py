@@ -1,6 +1,5 @@
 """Compare recovery-cost profiles across models at each prefix length; writes comparison.md."""
 import json
-import sys
 from pathlib import Path
 
 here = Path(__file__).resolve().parent

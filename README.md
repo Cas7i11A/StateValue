@@ -94,9 +94,7 @@ python experiments/live_policy_chains/central_result.py \
   --tier-off experiments/live_policy_chains/repro_sep04_tier_off experiments/live_policy_chains/repro_sep05_tier_off
 ```
 
-The job script's Slurm header (`--account`, `--partition`, `--gres`) names our cluster; adjust it
-for yours. Without Slurm, run `experiments/live_policy_chains/run.sh` with `DAY`, `CPU_CACHE`,
-`RUN_NAME`, `HF_HOME`, `PLOT_PYTHON` and `OUT_DIR` set (see its header). The tier-on rows of the
+The tier-on rows of the
 table need `CPU_CACHE=lmcache` (two more jobs, 1.2 and 1.6 h), read with `--tier-on DIR DIR`.
 
 Scripts that regenerate the result from the machine-readable reports:

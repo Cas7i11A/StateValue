@@ -19,9 +19,11 @@ Usage: python -m experiments.policy_iteration.screen OUT.json SPLIT [--chains] [
 --costs swaps the recovery profile (and bytes per token) used by the scores and the
 latency estimate; --seq refits the sequence model on another calibration dump;
 --day restricts the split to one day's cohorts (to run days in parallel).
+STATEVALUE_SIM_DIR overrides the directory holding the cohorts and sequence dumps (default runs/sim).
 """
 import argparse
 import json
+import os
 from pathlib import Path
 
 from experiments.policy_iteration.policies import SequenceModel, history_hook, scorer
@@ -30,7 +32,7 @@ from statevalue.simulation.block_policies import live_scorer
 from statevalue.simulation.blocks import replay
 
 ROOT = Path(__file__).resolve().parents[2]
-SIM = ROOT / "runs/sim"
+SIM = Path(os.environ.get("STATEVALUE_SIM_DIR", ROOT / "runs/sim"))  # cohorts and sequence dumps
 TABLE = ROOT / "runs/live-policy/four-logical-02/fitted-return-model.json"
 COSTS = ROOT / "experiments/recovery_cost_profile/results.json"
 SEQUENCES = SIM / "seq-2026-08-30.json"

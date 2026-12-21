@@ -1,0 +1,971 @@
+{
+"split": "test_std",
+"chains": true,
+"gpu_mib": 256,
+"set": "baselines",
+"costs": "/insomnia001/home/bx2244/statevalue/StateValue/experiments/recovery_cost_profile/results.json",
+"seq": "/insomnia001/home/bx2244/statevalue/StateValue/runs/sim/seq-2026-08-30.json",
+"day": null,
+"rows": [
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": true,
+"policy": "lru",
+"returns": 328,
+"misses": 149,
+"missing_tokens": 482512,
+"est_ms": 9133.490444055496
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": true,
+"policy": "statevalue",
+"returns": 328,
+"misses": 152,
+"missing_tokens": 458016,
+"est_ms": 9162.124152589968
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 328,
+"misses": 134,
+"missing_tokens": 393536,
+"est_ms": 8939.470427485503
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": true,
+"policy": "recency_notool",
+"returns": 328,
+"misses": 146,
+"missing_tokens": 458624,
+"est_ms": 9098.77194377259
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": true,
+"policy": "lru2",
+"returns": 328,
+"misses": 145,
+"missing_tokens": 432080,
+"est_ms": 9079.969798243837
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": true,
+"policy": "lfu",
+"returns": 328,
+"misses": 152,
+"missing_tokens": 483664,
+"est_ms": 9171.51211700184
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": true,
+"policy": "pace_rule",
+"returns": 328,
+"misses": 145,
+"missing_tokens": 432576,
+"est_ms": 9087.8365647186
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": true,
+"policy": "pace_rule_value",
+"returns": 328,
+"misses": 145,
+"missing_tokens": 434432,
+"est_ms": 9093.312877292192
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": false,
+"policy": "lru",
+"returns": 328,
+"misses": 149,
+"missing_tokens": 482512,
+"est_ms": 23489.163964878873
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": false,
+"policy": "statevalue",
+"returns": 328,
+"misses": 148,
+"missing_tokens": 467920,
+"est_ms": 22942.029589679965
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 328,
+"misses": 140,
+"missing_tokens": 405616,
+"est_ms": 20859.046762036916
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": false,
+"policy": "recency_notool",
+"returns": 328,
+"misses": 146,
+"missing_tokens": 458624,
+"est_ms": 22691.93207742341
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": false,
+"policy": "lru2",
+"returns": 328,
+"misses": 145,
+"missing_tokens": 432080,
+"est_ms": 21791.62764313626
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": false,
+"policy": "lfu",
+"returns": 328,
+"misses": 152,
+"missing_tokens": 483664,
+"est_ms": 23537.509352689587
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": false,
+"policy": "pace_rule",
+"returns": 328,
+"misses": 145,
+"missing_tokens": 432576,
+"est_ms": 21821.833947676845
+},
+{
+"day": "2026-09-04",
+"seed": 42,
+"tier": false,
+"policy": "pace_rule_value",
+"returns": 328,
+"misses": 145,
+"missing_tokens": 434080,
+"est_ms": 21870.028895293057
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": true,
+"policy": "lru",
+"returns": 407,
+"misses": 222,
+"missing_tokens": 619792,
+"est_ms": 11291.986426049334
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": true,
+"policy": "statevalue",
+"returns": 407,
+"misses": 184,
+"missing_tokens": 547488,
+"est_ms": 10986.93333868323
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 407,
+"misses": 176,
+"missing_tokens": 479184,
+"est_ms": 10880.767571406977
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": true,
+"policy": "recency_notool",
+"returns": 407,
+"misses": 220,
+"missing_tokens": 599584,
+"est_ms": 11272.201882255104
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": true,
+"policy": "lru2",
+"returns": 407,
+"misses": 190,
+"missing_tokens": 526256,
+"est_ms": 11004.108133793125
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": true,
+"policy": "lfu",
+"returns": 407,
+"misses": 214,
+"missing_tokens": 631888,
+"est_ms": 11257.232398313135
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": true,
+"policy": "pace_rule",
+"returns": 407,
+"misses": 196,
+"missing_tokens": 510336,
+"est_ms": 11012.049607312292
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": true,
+"policy": "pace_rule_value",
+"returns": 407,
+"misses": 188,
+"missing_tokens": 507776,
+"est_ms": 10972.103065652846
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": false,
+"policy": "lru",
+"returns": 407,
+"misses": 222,
+"missing_tokens": 619792,
+"est_ms": 29159.951677619152
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": false,
+"policy": "statevalue",
+"returns": 407,
+"misses": 209,
+"missing_tokens": 563920,
+"est_ms": 27275.73467141524
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 407,
+"misses": 188,
+"missing_tokens": 475568,
+"est_ms": 24430.053431634304
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": false,
+"policy": "recency_notool",
+"returns": 407,
+"misses": 220,
+"missing_tokens": 599584,
+"est_ms": 28490.610435791423
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": false,
+"policy": "lru2",
+"returns": 407,
+"misses": 190,
+"missing_tokens": 526256,
+"est_ms": 26206.95345249398
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": false,
+"policy": "lfu",
+"returns": 407,
+"misses": 214,
+"missing_tokens": 631888,
+"est_ms": 29661.79949015685
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": false,
+"policy": "pace_rule",
+"returns": 407,
+"misses": 196,
+"missing_tokens": 510336,
+"est_ms": 25570.213005008656
+},
+{
+"day": "2026-09-04",
+"seed": 43,
+"tier": false,
+"policy": "pace_rule_value",
+"returns": 407,
+"misses": 209,
+"missing_tokens": 522448,
+"est_ms": 25869.065612066643
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": true,
+"policy": "lru",
+"returns": 194,
+"misses": 88,
+"missing_tokens": 238432,
+"est_ms": 5022.477849115603
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": true,
+"policy": "statevalue",
+"returns": 194,
+"misses": 75,
+"missing_tokens": 223008,
+"est_ms": 4923.198647380559
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 194,
+"misses": 66,
+"missing_tokens": 188704,
+"est_ms": 4818.847074222504
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": true,
+"policy": "recency_notool",
+"returns": 194,
+"misses": 84,
+"missing_tokens": 233920,
+"est_ms": 4989.340863887264
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": true,
+"policy": "lru2",
+"returns": 194,
+"misses": 77,
+"missing_tokens": 215344,
+"est_ms": 4903.283986493989
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": true,
+"policy": "lfu",
+"returns": 194,
+"misses": 85,
+"missing_tokens": 236320,
+"est_ms": 4989.045366970458
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": true,
+"policy": "pace_rule",
+"returns": 194,
+"misses": 75,
+"missing_tokens": 205680,
+"est_ms": 4896.210231463556
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": true,
+"policy": "pace_rule_value",
+"returns": 194,
+"misses": 76,
+"missing_tokens": 210528,
+"est_ms": 4925.9957643862435
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": false,
+"policy": "lru",
+"returns": 194,
+"misses": 88,
+"missing_tokens": 238432,
+"est_ms": 11821.394344362363
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": false,
+"policy": "statevalue",
+"returns": 194,
+"misses": 87,
+"missing_tokens": 232560,
+"est_ms": 11560.512260759782
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 194,
+"misses": 71,
+"missing_tokens": 190480,
+"est_ms": 10221.671542520106
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": false,
+"policy": "recency_notool",
+"returns": 194,
+"misses": 84,
+"missing_tokens": 233920,
+"est_ms": 11681.819134446947
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": false,
+"policy": "lru2",
+"returns": 194,
+"misses": 77,
+"missing_tokens": 215344,
+"est_ms": 11076.670138988597
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": false,
+"policy": "lfu",
+"returns": 194,
+"misses": 85,
+"missing_tokens": 236320,
+"est_ms": 11759.517672374612
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": false,
+"policy": "pace_rule",
+"returns": 194,
+"misses": 75,
+"missing_tokens": 205680,
+"est_ms": 10771.701420068572
+},
+{
+"day": "2026-09-04",
+"seed": 44,
+"tier": false,
+"policy": "pace_rule_value",
+"returns": 194,
+"misses": 77,
+"missing_tokens": 205040,
+"est_ms": 10708.170569177184
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": true,
+"policy": "lru",
+"returns": 705,
+"misses": 198,
+"missing_tokens": 483168,
+"est_ms": 16806.974567385623
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": true,
+"policy": "statevalue",
+"returns": 705,
+"misses": 165,
+"missing_tokens": 414160,
+"est_ms": 16447.70832609356
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 705,
+"misses": 174,
+"missing_tokens": 378064,
+"est_ms": 16536.254469003325
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": true,
+"policy": "recency_notool",
+"returns": 705,
+"misses": 187,
+"missing_tokens": 459712,
+"est_ms": 16687.455050505378
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": true,
+"policy": "lru2",
+"returns": 705,
+"misses": 165,
+"missing_tokens": 393488,
+"est_ms": 16469.43645011561
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": true,
+"policy": "lfu",
+"returns": 705,
+"misses": 232,
+"missing_tokens": 504256,
+"est_ms": 17189.954752175254
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": true,
+"policy": "pace_rule",
+"returns": 705,
+"misses": 172,
+"missing_tokens": 391504,
+"est_ms": 16528.30487574829
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": true,
+"policy": "pace_rule_value",
+"returns": 705,
+"misses": 159,
+"missing_tokens": 379216,
+"est_ms": 16425.609168814844
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": false,
+"policy": "lru",
+"returns": 705,
+"misses": 198,
+"missing_tokens": 483168,
+"est_ms": 30394.084505423434
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": false,
+"policy": "statevalue",
+"returns": 705,
+"misses": 206,
+"missing_tokens": 474960,
+"est_ms": 29832.28299042848
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 705,
+"misses": 176,
+"missing_tokens": 387632,
+"est_ms": 27112.374888495968
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": false,
+"policy": "recency_notool",
+"returns": 705,
+"misses": 187,
+"missing_tokens": 459712,
+"est_ms": 29631.485022331686
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": false,
+"policy": "lru2",
+"returns": 705,
+"misses": 165,
+"missing_tokens": 393488,
+"est_ms": 27547.51481510337
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": false,
+"policy": "lfu",
+"returns": 705,
+"misses": 232,
+"missing_tokens": 504256,
+"est_ms": 30990.752671300204
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": false,
+"policy": "pace_rule",
+"returns": 705,
+"misses": 172,
+"missing_tokens": 391504,
+"est_ms": 27405.220908265488
+},
+{
+"day": "2026-09-05",
+"seed": 42,
+"tier": false,
+"policy": "pace_rule_value",
+"returns": 705,
+"misses": 187,
+"missing_tokens": 408080,
+"est_ms": 27821.051056751825
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": true,
+"policy": "lru",
+"returns": 291,
+"misses": 102,
+"missing_tokens": 270544,
+"est_ms": 7710.847021868176
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": true,
+"policy": "statevalue",
+"returns": 291,
+"misses": 92,
+"missing_tokens": 265824,
+"est_ms": 7632.711359545283
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 291,
+"misses": 90,
+"missing_tokens": 247872,
+"est_ms": 7603.346500882253
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": true,
+"policy": "recency_notool",
+"returns": 291,
+"misses": 100,
+"missing_tokens": 255968,
+"est_ms": 7683.239174397386
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": true,
+"policy": "lru2",
+"returns": 291,
+"misses": 100,
+"missing_tokens": 275488,
+"est_ms": 7698.124105403622
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": true,
+"policy": "lfu",
+"returns": 291,
+"misses": 122,
+"missing_tokens": 359616,
+"est_ms": 7993.595958721926
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": true,
+"policy": "pace_rule",
+"returns": 291,
+"misses": 99,
+"missing_tokens": 247152,
+"est_ms": 7684.256064849251
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": true,
+"policy": "pace_rule_value",
+"returns": 291,
+"misses": 96,
+"missing_tokens": 244960,
+"est_ms": 7653.556796021803
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": false,
+"policy": "lru",
+"returns": 291,
+"misses": 102,
+"missing_tokens": 270544,
+"est_ms": 15479.124222135433
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": false,
+"policy": "statevalue",
+"returns": 291,
+"misses": 96,
+"missing_tokens": 254848,
+"est_ms": 14928.367951794558
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 291,
+"misses": 96,
+"missing_tokens": 236976,
+"est_ms": 14345.8973979982
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": false,
+"policy": "recency_notool",
+"returns": 291,
+"misses": 100,
+"missing_tokens": 255968,
+"est_ms": 14988.456482998226
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": false,
+"policy": "lru2",
+"returns": 291,
+"misses": 100,
+"missing_tokens": 275488,
+"est_ms": 15657.766322949903
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": false,
+"policy": "lfu",
+"returns": 291,
+"misses": 122,
+"missing_tokens": 359616,
+"est_ms": 18533.85654283673
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": false,
+"policy": "pace_rule",
+"returns": 291,
+"misses": 99,
+"missing_tokens": 247152,
+"est_ms": 14704.567254211539
+},
+{
+"day": "2026-09-05",
+"seed": 43,
+"tier": false,
+"policy": "pace_rule_value",
+"returns": 291,
+"misses": 101,
+"missing_tokens": 248656,
+"est_ms": 14742.98339223066
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": true,
+"policy": "lru",
+"returns": 306,
+"misses": 128,
+"missing_tokens": 330144,
+"est_ms": 7977.521551316386
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": true,
+"policy": "statevalue",
+"returns": 306,
+"misses": 113,
+"missing_tokens": 287840,
+"est_ms": 7893.270042734002
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 306,
+"misses": 103,
+"missing_tokens": 251120,
+"est_ms": 7721.651211433709
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": true,
+"policy": "recency_notool",
+"returns": 306,
+"misses": 125,
+"missing_tokens": 310192,
+"est_ms": 7945.193309047681
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": true,
+"policy": "lru2",
+"returns": 306,
+"misses": 115,
+"missing_tokens": 280944,
+"est_ms": 7847.748325215434
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": true,
+"policy": "lfu",
+"returns": 306,
+"misses": 132,
+"missing_tokens": 332080,
+"est_ms": 8023.828352061173
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": true,
+"policy": "pace_rule",
+"returns": 306,
+"misses": 124,
+"missing_tokens": 294352,
+"est_ms": 7936.561654185425
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": true,
+"policy": "pace_rule_value",
+"returns": 306,
+"misses": 113,
+"missing_tokens": 269840,
+"est_ms": 7849.760703526044
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": false,
+"policy": "lru",
+"returns": 306,
+"misses": 128,
+"missing_tokens": 330144,
+"est_ms": 17383.404740516948
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": false,
+"policy": "statevalue",
+"returns": 306,
+"misses": 126,
+"missing_tokens": 303472,
+"est_ms": 16432.083096423496
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 306,
+"misses": 110,
+"missing_tokens": 259184,
+"est_ms": 15023.26664038723
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": false,
+"policy": "recency_notool",
+"returns": 306,
+"misses": 125,
+"missing_tokens": 310192,
+"est_ms": 16736.260601540234
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": false,
+"policy": "lru2",
+"returns": 306,
+"misses": 115,
+"missing_tokens": 280944,
+"est_ms": 15814.662500874501
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": false,
+"policy": "lfu",
+"returns": 306,
+"misses": 132,
+"missing_tokens": 332080,
+"est_ms": 17406.185045406848
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": false,
+"policy": "pace_rule",
+"returns": 306,
+"misses": 124,
+"missing_tokens": 294352,
+"est_ms": 16217.24530451089
+},
+{
+"day": "2026-09-05",
+"seed": 44,
+"tier": false,
+"policy": "pace_rule_value",
+"returns": 306,
+"misses": 126,
+"missing_tokens": 298240,
+"est_ms": 16331.8309572566
+}
+]
+}

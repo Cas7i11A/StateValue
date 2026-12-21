@@ -33,7 +33,7 @@ faster.
 | Known returns (ε = 0) | +6.75 ms | +7.10 ms | **+6.92 [+4.00, +9.83]**, 8.5% | +0.30 [−1.53, +1.61] |
 | ε = 0.2 | −1.51 ms | −2.57 ms | −2.04 [−5.15, +1.05] | +1.27 [+0.60, +1.94] |
 | ε = 0.3 | −2.31 ms | −3.30 ms | −2.81 [−5.94, +0.30] | +0.24 [−0.46, +0.91] |
-| Fitted StateValue | +0.91 ms | +0.20 ms | +0.55 [−2.01, +3.00] | −0.06 [−0.78, +0.63] |
+| Horizon forecast (fitted) | +0.91 ms | +0.20 ms | +0.55 [−2.01, +3.00] | −0.06 [−0.78, +0.63] |
 
 - Known returns miss 114 times against LRU's 120 (20 miss→hit, 14 hit→miss).
   Each miss→hit return saves 51–61 ms, against 7–10 ms with the tier.

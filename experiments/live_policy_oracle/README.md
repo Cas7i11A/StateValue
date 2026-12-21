@@ -1,6 +1,6 @@
 # Oracle return labels (CPU tier on)
 
-How much could the first StateValue rule gain from perfect knowledge of its
+How much could the horizon-forecast rule (`statevalue`) gain from perfect knowledge of its
 target, whether the next return arrives within the 10 s horizon? The oracle
 arms keep the score, cost curve, size divisor and allocator, and only replace
 the fitted probability:
@@ -25,13 +25,13 @@ Intervals are 95% bootstrap intervals over the 192 matched returns.
 | Policy | Mean return TTFT | CPU restores (of 192) | Restored tokens |
 |---|---:|---:|---:|
 | LRU | 53.50 ms | 120 | 374,176 |
-| StateValue (fitted) | 54.86 ms | 122 | 381,024 |
-| StateValue (oracle) | 51.27 ms | 98 | 295,488 |
+| Horizon forecast (fitted) | 54.86 ms | 122 | 381,024 |
+| Horizon forecast, true labels | 51.27 ms | 98 | 295,488 |
 
 **Without session-end knowledge** (`mainline_sep04/`, `mainline_sep05/`).
 Difference vs LRU per matched return:
 
-| Day | StateValue (fitted) | Oracle | Oracle, no session end |
+| Day | Horizon forecast (fitted) | Oracle | Oracle, no session end |
 |---|---:|---:|---:|
 | Sep 4 (LRU 50.33 ms) | −0.14 ms (−1.22, +0.86) | −1.08 ms (−2.27, +0.07) | −1.36 ms (−2.49, −0.31) |
 | Sep 5 (LRU 49.60 ms) | −1.38 ms (−4.82, +0.79) | −2.15 ms (−5.55, −0.01) | −2.12 ms (−5.45, +0.01) |
@@ -49,7 +49,7 @@ reconstructed eviction decisions (`scripts/probability_auc.py`).
 | ε = 0.1 | 0.91 | 12 | +1.02 ms (+0.28, +1.76) |
 | ε = 0.2 | 0.77 | 14 | +1.27 ms (+0.60, +1.94) |
 | ε = 0.3 | 0.66 | 4 | +0.24 ms (−0.46, +0.91) |
-| Fitted StateValue | 0.72 | −2 | −0.06 ms (−0.78, +0.63) |
+| Horizon forecast (fitted) | 0.72 | −2 | −0.06 ms (−0.78, +0.63) |
 
 Placement is deterministic: both runs give the same misses and the same
 miss→hit and hit→miss flips for every arm. Labels with AUC ≥ 0.77 avoid as

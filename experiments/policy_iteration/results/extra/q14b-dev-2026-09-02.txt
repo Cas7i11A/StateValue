@@ -1,0 +1,10 @@
+== tier on: 15 cohorts, 5089 returns, LRU 70.33 ms/return
+belady                       misses  1136 missing-tok  3012928 est   67.95 ms ( -3.38%) cohorts better/worse  15/  0
+live_statevalue_seq          misses  1279 missing-tok  3691008 est   69.23 ms ( -1.56%) cohorts better/worse  15/  0
+statevalue                   misses  1351 missing-tok  4141488 est   70.07 ms ( -0.37%) cohorts better/worse   9/  6
+lru                          misses  1466 missing-tok  4373680 est   70.33 ms ( +0.00%) cohorts better/worse   0/  0
+== tier off: 15 cohorts, 5089 returns, LRU 292.04 ms/return
+belady                       misses  1136 missing-tok  3012928 est  219.72 ms (-24.76%) cohorts better/worse  15/  0
+live_statevalue_seq          misses  1343 missing-tok  3698880 est  255.99 ms (-12.34%) cohorts better/worse  15/  0
+statevalue                   misses  1503 missing-tok  4119152 est  277.77 ms ( -4.88%) cohorts better/worse  10/  5
+lru                          misses  1466 missing-tok  4373680 est  292.04 ms ( +0.00%) cohorts better/worse   0/  0

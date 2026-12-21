@@ -1,12 +1,16 @@
 # Policy iteration with an exact block replay
 
+Names: in code, `statevalue_seq` is StateValue as described in the paper, `statevalue` is the
+horizon-forecast baseline (the same score with P(return within 10 s)), and `belady` is the
+next-request oracle.
+
 Tools for screening eviction policies offline, then confirming the best on GPU.
 
 * `statevalue/simulation/blocks.py` replays the live vLLM 0.30 prefix cache
   block by block: the free-queue order, tail-first release, the null block,
   LMCache's split restore allocation, and the scored policies' persistent
   re-sort. `validate_sim.py` compares it with live raw runs: all 168 trials of
-  six three-request runs (tier on and off; LRU, StateValue, oracle and noisy
+  six three-request runs (tier on and off; LRU, horizon forecast, oracle and noisy
   oracle arms) and every trial of the four whole-chain runs match in every
   allocation's victims and every request's GPU hit tokens.
 * `statevalue/simulation/block_policies.py` reproduces each live policy's
@@ -23,7 +27,9 @@ Tools for screening eviction policies offline, then confirming the best on GPU.
 Splits: `dev` is Sep 1–3 plus Sep 4 cohorts 45 and up; `test_std` is Sep 4–5
 cohorts 42–44 (the live cohorts); `test_fresh` is Sep 5 cohorts 45 and up.
 
-Raw inputs and screen outputs live in `runs/sim/` (not tracked). From the
+Raw inputs (cohorts, sequence dumps) live in `runs/sim/` (not tracked); set `STATEVALUE_SIM_DIR` to
+use another directory. The screen outputs behind every reported number are committed in
+[`results/`](results/) (`extra/` holds the baselines, calibration-day and 14B screens). From the
 repository root, on a CPU node:
 
 ```bash
@@ -41,11 +47,11 @@ Three-request replay, development cohorts (58 cohorts, 1,856 returns):
 
 | Policy | Tier on | Tier off |
 |---|---|---|
-| Belady | −6.8% | −27.1% |
+| Next-request oracle | −6.8% | −27.1% |
 | True return times, not session ends | −4.8% | −21.7% |
 | Session ends known, model timing | −3.6% | −15.9% |
 | Best realistic forecast | −0.7% | −4.6% |
-| StateValue | +0.0% | −2.4% |
+| Horizon forecast | +0.0% | −2.4% |
 
 Knowing which sessions ended is worth most of the headroom, and in this replay
 it is an artifact: one request in three is a session's last because the replay
@@ -60,9 +66,9 @@ less, since a forecast cannot know where the replay cuts a chain:
 | Three-request replay | Tier on | Tier off |
 |---|---|---|
 | Development (58 cohorts), `statevalue_seq` | −0.62% (34/22) | −4.1% (42/16) |
-| Development, StateValue | +0.01% (29/29) | −2.4% (37/21) |
+| Development, horizon forecast | +0.01% (29/29) | −2.4% (37/21) |
 | Sep 4–5 cohorts 42–44 (the earlier live cohorts), `statevalue_seq` | −1.8% (4/2), misses 138 → 127 | −7.3% (6/0) |
-| Same cohorts, StateValue | +0.5% (3/3), misses 135 | −1.2% (4/2) |
+| Same cohorts, horizon forecast | +0.5% (3/3), misses 135 | −1.2% (4/2) |
 
 (Counts in parentheses: cohorts better/worse than LRU. Estimated TTFT per return
 from the recovery profile, as in `screen.py`.)
@@ -70,11 +76,11 @@ from the recovery profile, as in `screen.py`.)
 ## GPU KV capacity (whole chains, development cohorts)
 
 `screen.py dev --chains --gpu-mib N --only lru,statevalue,live_statevalue_seq,belady`
-(outputs `runs/sim/screen-chain-dev-{128,512,1024}mib.json`; 256 MiB is the
+(outputs `screen-chain-dev-{128,512,1024}mib.json`, copied to `results/`; 256 MiB is the
 main screen above). Change in estimated TTFT per return vs LRU, all 58 cohorts
 pooled; LRU misses in the first column.
 
-| GPU KV | LRU misses | Tier on: Belady / `statevalue_seq` / StateValue | Tier off: Belady / `statevalue_seq` / StateValue |
+| GPU KV | LRU misses | Tier on: oracle / StateValue / horizon forecast | Tier off: oracle / StateValue / horizon forecast |
 |---|---|---|---|
 | 128 MiB | 10,115 | −0.06% / −0.02% / +0.03% | −3.2% / −1.7% / −0.6% |
 | 256 MiB | 6,601 | −3.85% / −1.98% / −0.45% | −19.7% / −10.5% / −4.3% |
@@ -82,25 +88,25 @@ pooled; LRU misses in the first column.
 | 1,024 MiB | 649 | −1.22% / −0.72% / +0.43% | −9.7% / −6.4% / +2.2% |
 
 At 128 MiB nearly every return misses under any order, so retention has little
-to choose; at 1 GiB few do. The sequence model keeps a third to two thirds of Belady's
+to choose; at 1 GiB few do. The sequence model keeps a third to two thirds of the oracle's
 headroom at every size (at 1 GiB, 55/2 cohorts better with the tier, 58/0
-without), while StateValue falls behind LRU at 1 GiB.
+without), while the horizon forecast falls behind LRU at 1 GiB.
 
 ## Model-free baselines, calibration day, and a 14B projection
 
 `sbatch experiments/policy_iteration/extra_job.sh` (whole chains, 256 MiB unless noted; outputs and
-`SUMMARY.txt` in `runs/sim/extra/`). New scores in `policies.py`: `lru2` (LRU-K with K = 2),
+`SUMMARY.txt` in `runs/sim/extra/`, copied to `results/extra/`). New scores in `policies.py`: `lru2` (LRU-K with K = 2),
 `lfu`, `pace_rule` (no fitted parameters: remaining wait = previous gap minus time waited, as long
 again as already waited once overdue, never for a reply without tool calls) and `pace_rule_value`
 (the same wait discounted with τ = 2 s, times value per MiB). Change in estimated TTFT vs LRU:
 
 | Policy | Dev on | Dev off | test_std on | test_std off | test_fresh on | test_fresh off |
 |---|---|---|---|---|---|---|
-| Sequence model (`statevalue_seq`) | −1.98% | −10.5% | −2.49% | −12.3% | −1.80% | −9.3% |
+| StateValue (`statevalue_seq`) | −1.98% | −10.5% | −2.49% | −12.3% | −1.80% | −9.3% |
 | Pace rule | −1.43% | −8.4% | −1.38% | −8.8% | −1.50% | −8.0% |
 | Pace rule × value per MiB | −1.48% | −8.3% | −1.77% | −8.1% | −1.84% | −7.8% |
 | LRU-2 | −1.20% | −5.7% | −1.62% | −7.5% | −1.15% | −5.1% |
-| StateValue | −0.45% | −4.3% | −1.55% | −3.7% | −0.12% | −0.6% |
+| Horizon forecast | −0.45% | −4.3% | −1.55% | −3.7% | −0.12% | −0.6% |
 | LRU, no-tool replies first | −0.37% | −2.3% | −0.46% | −2.8% | −0.37% | −2.5% |
 | LFU | +1.35% | +4.1% | +1.18% | +3.3% | +2.33% | +7.0% |
 
@@ -118,7 +124,7 @@ every case.
 **14B projection.** The Qwen2.5-14B recovery profile at the same token capacity (1,755 MiB = 585
 blocks, so placement is the same up to the scores' use of costs):
 
-| Split | Tier | LRU | Sequence model | StateValue | Belady |
+| Split | Tier | LRU | StateValue | Horizon forecast | Oracle |
 |---|---|---|---|---|---|
 | Dev | on | 73.8 ms | −2.15% | −0.54% | −4.24% |
 | Dev | off | 357.1 ms | −13.7% | −5.8% | −26.0% |

@@ -2,7 +2,8 @@
 
 Usage: python experiments/live_policy_chains/summarize.py REPORT_DIR [REPORT_DIR ...]
 REPORT_DIR is a report written by statevalue.profiling.live_interleaved (results.json).
-The prediction comes from runs/sim/screen-chain-test_std.json (screen.py test_std --chains);
+The prediction comes from experiments/policy_iteration/results/screen-chain-test_std.json
+(screen.py test_std --chains);
 placement is exact, so live misses should be twice the simulated ones (two rounds).
 """
 import json
@@ -15,7 +16,7 @@ SCREEN_NAMES = {"lru": "lru", "statevalue": "statevalue", "statevalue_seq": "liv
 
 
 def predicted(day, tier):
-    rows = json.loads((ROOT / "runs/sim/screen-chain-test_std.json").read_text())["rows"]
+    rows = json.loads((ROOT / "experiments/policy_iteration/results/screen-chain-test_std.json").read_text())["rows"]
     out = defaultdict(lambda: dict(misses=0, est_ms=0.0, returns=0))
     for r in rows:
         if r["day"] == day and r["tier"] == tier:

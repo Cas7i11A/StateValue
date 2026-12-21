@@ -119,15 +119,15 @@
               user. While a tool runs, the session's KV prefix sits idle as other sessions compete for the same GPU KV
               budget. vLLM evicts idle blocks in LRU order and LMCache can keep a CPU copy, but neither knows when the
               agent will return or what a miss will cost.</p>
-            <p>StateValue ranks idle prefixes by the expected recovery time they save per byte. A first version
-              predicts returns from the tool's category and the time already waited; the final version adds two
-              signals the server sees online: whether the last response called a tool, and the session's previous
-              inter-request gap. We implement it as an eviction-order hook in vLLM 0.30 with an optional LMCache CPU
-              tier and replay real agent traces (FreeInference) on one RTX A6000.</p>
-            <p>Replaying complete tool chains from two held-out days with a 256 MiB KV budget and no CPU tier, the
-              final version lowers mean TTFT after tool calls by <strong>8.9%</strong> versus LRU (55.0 to 50.1 ms),
-              faster in all 12 paired replays (in the first version's replays, fixed and per-tool timeouts never
-              avoided a single LRU miss). In a
+            <p>StateValue ranks idle prefixes by the expected recovery time they save per byte. A sequence model
+              fitted on one calibration day estimates how soon each session returns from signals the server sees
+              online: the type of tool called, whether the last response called a tool at all, and the session's
+              previous inter-request gap. We implement it as an eviction-order hook in vLLM 0.30 with an optional
+              LMCache CPU tier and replay real agent traces (FreeInference) on one RTX A6000.</p>
+            <p>Replaying complete tool chains from two held-out days with a 256 MiB KV budget and no CPU tier,
+              StateValue lowers mean TTFT after tool calls by <strong>8.9%</strong> versus LRU (55.0 to 50.1 ms),
+              faster in all 12 paired replays. The same score with a conventional 10 s forecast from tool category and
+              time waited gains 2.4%, and fixed and per-tool timeouts never avoided a single LRU miss. In a
               block-level simulator that reproduces every live allocation, a parameter-free rule using the same two
               signals captures about 80% of the gain, and refitting the model on any of four calibration days moves the
               gain by less than one point. The gain is bounded by the cost gap between recovery paths: with a CPU copy
@@ -194,30 +194,41 @@
         <span class="frac"><span>p<sub>i</sub>(t) · ΔC<sub>i</sub></span><span>M<sub>i</sub></span></span>
       </div>
       <ul>
-        <li><strong>p</strong>: chance the session returns within H = 10 s, given its tool category and the time
-          already waited; fitted on one calibration day (Aug 30).</li>
+        <li><strong>p</strong>: E[exp(−R/τ)] with R the remaining wait and τ = 2 s, the chance that the session
+          returns before a random deadline of mean 2 s. A return far away counts little instead of being cut off at
+          a fixed horizon, and a session that never returns counts zero.</li>
         <li><strong>ΔC</strong>: profiled cost of the fallback (CPU restore if a confirmed copy exists, else
           recompute) minus GPU reuse.</li>
         <li><strong>M</strong>: KV bytes the prefix holds.</li>
       </ul>
-      <p class="note">This is the first version. The final version keeps the score but replaces p with a model of the
-        whole request sequence (<a href="#final">below</a>).</p>
-      <p>Under memory pressure, vLLM releases the idle blocks with the lowest score first; with LMCache
-        write-through, StateValue only reorders GPU eviction. Scoring adds about 0.5 ms per request. Without size
-        normalization, misses rise from 108 to 162 of 192 returns (synthetic workload).</p>
+      <p>A sequence model estimates p. It is fitted on every request of the calibration day (Aug 30), treats
+        elapsed time as continuous, counts session ends as "never returns", and groups requests by the signals the
+        server sees when a response completes:</p>
+      <ul>
+        <li><strong>Tool type</strong>, including <strong>no tool</strong>. After a reply without tool calls the next
+          request comes within 10 s 13% of the time (median gap 87 s), against 83% after a tool call.</li>
+        <li><strong>Session pace.</strong> Consecutive log gaps correlate at 0.43: after a gap under 1 s the next is
+          within 5 s 86% of the time, after a gap of 10–30 s 41%.</li>
+      </ul>
+      <p>Sparse groups shrink toward their parent; τ was chosen on development cohorts only, and no policy uses the
+        request count or any oracle field. Under memory pressure, vLLM releases the idle blocks with the lowest score
+        first; with LMCache write-through, StateValue only reorders GPU eviction. Scoring takes 0.5–0.7 ms per
+        request. Without size normalization, 162 instead of 108 of 192 returns need a CPU restore (synthetic
+        workload).</p>
       <figure class="fig">
-        <img src="static/images/StateValue_Method.svg" alt="Method diagram: return-probability lookup, measured recovery costs and KV footprint feed the expected saving per unit memory; when GPU space is needed the lowest-score idle blocks are released, falling back to a CPU copy or recomputation on return.">
-        <figcaption>The original policy. Inputs feed a per-prefix score; the allocator hook releases the
-          lowest-scoring idle blocks first and leaves everything else reusable (no pinning).</figcaption>
+        <img src="static/images/StateValue_Method.svg" alt="Components: offline, a return model fitted on one calibration day and a recovery-cost profile; online inside vLLM, each completed response records tool type, previous gap, idle time and CPU copy, and when an allocation must evict the hook scores idle prefixes and re-sorts the free queue so vLLM evicts the lowest scores first; an offline block-level replay applies the same rules.">
+        <figcaption>StateValue's components. The offline inputs (grey) are fitted once, the hook (teal) runs inside
+          vLLM, and the block-level replay (orange) applies the same allocator rules and scores without a GPU. No
+          blocks are pinned: the hook only changes which idle blocks go first.</figcaption>
       </figure>
 
       <h3>What bounds the gain</h3>
-      <p>A policy changes the cache path of only 24–42 of 192 returns, so its saving is bounded by the cost gap on
-        those few returns:</p>
+      <p>A policy changes the cache path of only some returns, so its saving is bounded by the cost gap on those
+        returns:</p>
       <div class="principle" style="padding: 1rem 1.25rem; margin-bottom: 1rem;">
         <p style="margin-bottom: 0.25rem;">saving ≈ misses avoided ÷ returns × gap</p>
-        <span class="note">E.g. Sep 5 test day, CPU tier on: 14 ÷ 192 × 10–16 ms ≈ 0.7–1.2 ms; measured +0.5 to +0.8 ms.
-          With a CPU copy, even removing every LRU miss would cut LRU's mean by only 13–19%.</span>
+        <span class="note">With a CPU copy a miss costs 10–12 ms more than a hit, so even removing every LRU miss
+          would cut LRU's mean by only 13–19%; without one a miss costs 62–73 ms.</span>
       </div>
 
       <h3>Baselines</h3>
@@ -228,8 +239,13 @@
           <tr><th>Fixed TTL</th><td>prefixes idle over 10 s</td></tr>
           <tr><th>Adaptive TTL</th><td>prefixes idle past their tool's 84th-percentile gap: 3.7 s (Read) to 61 s (Wait/poll)</td></tr>
           <tr><th>Mean-duration</th><td>lowest saving ÷ the tool's mean wait (cost-aware)</td></tr>
-          <tr><th class="sv">StateValue</th><td>lowest p · ΔC ÷ M</td></tr>
-          <tr><th class="kr">Known returns</th><td>StateValue given the true return label: a ceiling for p</td></tr>
+          <tr><th class="sv">Horizon forecast</th><td>lowest P(return within 10 s) · ΔC ÷ M, with P from tool category, time waited and the previous gap after the same command</td></tr>
+          <tr><th>LRU-2, LFU</th><td>oldest second-to-last access; fewest requests (simulator only)</td></tr>
+          <tr><th>Tool-less first</th><td>LRU, but replies without tool calls first (simulator only)</td></tr>
+          <tr><th>Pace rule</th><td>longest expected wait: previous gap minus time waited, never after a reply without tool calls; no fitted parameters (simulator only)</td></tr>
+          <tr><th class="kr">StateValue</th><td>lowest p · ΔC ÷ M with the sequence model</td></tr>
+          <tr><th>Known returns</th><td>the horizon forecast given the true 10 s label: a reference point</td></tr>
+          <tr><th>Next-request oracle</th><td>the prefix whose next request is furthest away: an upper bound (simulator only)</td></tr>
         </tbody>
       </table>
     </div>
@@ -240,28 +256,138 @@
     <div class="container is-max-desktop content section-body">
       <h2 class="title is-3">Experimental setup</h2>
       <p><strong>Serving.</strong> vLLM 0.30 with a 4 GiB LMCache 0.5 CPU tier or none; Qwen2.5-1.5B-Instruct FP16;
-        one RTX A6000; 256 MiB GPU KV (512 MiB in one check).</p>
-      <p><strong>Gap distributions.</strong> Real: FreeInference agent traces (Nixon et al., Zenodo 2026); the return
-        model is fitted on Aug 30 and each later day (Sep 1–5) is a held-out test day. Synthetic: lognormal search
-        (median 2 s) and wait/poll (20 s) gaps, σ = 1. Prefixes of 512–4,096 tokens.</p>
-      <p><strong>Replay.</strong> One replay runs 48 unseen sessions of a test day (two returns each) under every
-        policy, in both orders: the same 192 returns for each policy. Tool gaps advance a logical clock; TTFT is real
-        GPU time.</p>
+        one RTX A6000; 256 MiB GPU KV (128 MiB to 1 GiB in the simulator).</p>
+      <p><strong>Data.</strong> FreeInference agent traces (Nixon et al., Zenodo 2026). Every fitted input uses only
+        Aug 30. Cohorts of 16 sessions: 58 development cohorts (Sep 1–3 and later Sep 4 cohorts) choose the policy
+        form; 6 held-out cohorts (the first three of Sep 4 and of Sep 5) carry the live tests; 12 fresh Sep 5 cohorts
+        were never used by any run or design decision. Synthetic: lognormal search (median 2 s) and wait/poll (20 s)
+        gaps, σ = 1, prefixes of 512–4,096 tokens.</p>
+      <p><strong>Replay.</strong> The main live test replays every request of each session's first tool chain:
+        4,462 returns per policy over the two held-out days, each cohort twice in counterbalanced order after a
+        warm-up. Earlier live runs cut each session after three requests (192 returns per run); the TTL and
+        mean-duration baselines ran only there. Tool gaps advance a logical clock; TTFT is real GPU time.</p>
       <p><strong>Metrics.</strong> A return is a session's next request after a tool call; it misses if its prefix is
-        not fully on GPU. Measured: return TTFT, completion time (32nd token), misses, mean GPU KV, restored or
-        recomputed tokens. Requests run one at a time, so goodput is not measured.</p>
+        not fully on GPU. Measured: return TTFT, misses, restored or recomputed tokens, decision time. Requests run
+        one at a time, so goodput is not measured.</p>
     </div>
   </section>
 
   <!-- Results -->
-  <section class="section hero is-light">
+  <section class="section hero is-light" id="results">
     <div class="container is-max-desktop content section-body">
-      <h2 class="title is-3">First version: results on live GPU replays</h2>
-      <p class="note">These replays run 48 sessions per test day and stop after each session's first two returns
-        (three requests); the final version below replays complete tool chains.</p>
+      <h2 class="title is-3">Results: complete tool chains, two held-out days</h2>
+      <p>Qwen2.5-1.5B, 256 MiB GPU KV, one RTX A6000. Each day replays three held-out cohorts with every request of
+        each tool chain (1,858 and 2,604 returns per policy); every policy runs each cohort twice, in counterbalanced
+        order. The block simulator reproduces every live allocation and GPU hit of these runs, and its predictions
+        were recorded before they ran.</p>
+      <figure class="fig">
+        <img src="static/images/fig_eval.svg" alt="Three panels. (a) Change in mean TTFT versus LRU in each of 12 paired replays: StateValue between −13.1% and −5.6%, pooled −8.9% (95% interval −12.9% to −5.6%); horizon forecast between −5.5% and +0.8%, pooled −2.4% (−6.8% to +1.2%). (b) Share of returns by recovery path: LRU 60% full GPU hit, 12% partial, 28% recompute; horizon forecast 61, 12, 27; StateValue 65, 14, 21. (c) Simulated change versus LRU at 128, 256, 512 and 1,024 MiB: oracle −3.2, −19.7, −21.7, −9.7%; StateValue −1.7, −10.5, −10.9, −6.4%; horizon forecast −0.6, −4.3, −0.5, +2.2%.">
+        <figcaption>No CPU tier. (a) Change in mean TTFT after tool calls vs. LRU in each paired replay, with the
+          pooled change and its 95% session-level bootstrap interval. (b) Recovery path of the same returns. (c) The
+          58 development cohorts in the block simulator at four GPU KV budgets.</figcaption>
+      </figure>
+      <table class="data">
+        <thead><tr><th>No CPU tier</th><th class="num">Sep 4</th><th class="num">Sep 5</th><th class="num">Both days</th><th class="num">Paired replays faster</th><th class="num">Misses (Sep 4 / 5)</th></tr></thead>
+        <tbody>
+          <tr><th>LRU: mean TTFT after tool calls</th><td class="num">64.8 ms</td><td class="num">48.0 ms</td><td class="num">55.0 ms</td><td class="num"></td><td class="num">918 / 856</td></tr>
+          <tr><th class="sv">Horizon forecast: saved vs. LRU</th><td class="num">2.3%</td><td class="num">2.5%</td><td class="num">2.4%</td><td class="num">10 / 12</td><td class="num">888 / 856</td></tr>
+          <tr class="hl"><th class="kr">StateValue: saved vs. LRU</th><td class="num">10.1%</td><td class="num">7.8%</td><td class="num"><strong>8.9%</strong></td><td class="num">12 / 12</td><td class="num">798 / 764</td></tr>
+        </tbody>
+      </table>
+      <p>StateValue cuts the returns that recompute their whole prefix from 28% to 21%; the recomputes that remain
+        cost as much as before, so p95 TTFT stays at 137 ms. The live saving is 73% of the offline estimate on both
+        days (estimated 13.9% and 10.7%): placement is exact, but the estimate prices each path at the recovery
+        profile's median cost.</p>
+      <p><strong>With the LMCache tier</strong>, misses again matched the simulator (LRU 918 / 856, horizon forecast
+        822 / 740, StateValue 752 / 734), but TTFT was dominated by requests waiting for LMCache lookups, which
+        normally take about 1 ms: 26% and 34% of requests waited more than 100 scheduler steps on the two days, with
+        4 and 12 CPUs, and on Sep 5 the median CPU restore differed by a factor of two between policies.
+        We do not report tier-on TTFT from these runs as a policy effect.</p>
 
-      <h3>All baselines, CPU tier off</h3>
-      <p>Six policies replay the same sessions; each column is one held-out test day. Without the CPU tier every miss
+      <h3>All baselines in the simulator (exact placement)</h3>
+      <p class="note">Estimated TTFT saved vs. LRU (negative = slower). Development: 58 cohorts from Sep 1–3 and Sep 4;
+        held-out: the 6 live cohorts (Sep 4–5); fresh: 12 more Sep 5 cohorts never used by any run.</p>
+      <table class="data">
+        <thead><tr><th>Policy</th><th class="num">Dev on</th><th class="num">Dev off</th><th class="num">Held-out on</th><th class="num">Held-out off</th><th class="num">Fresh on</th><th class="num">Fresh off</th></tr></thead>
+        <tbody>
+          <tr><th>Next-request oracle (upper bound)</th><td class="num">3.85%</td><td class="num">19.7%</td><td class="num">4.23%</td><td class="num">19.7%</td><td class="num">3.60%</td><td class="num">18.3%</td></tr>
+          <tr class="hl"><th class="kr">StateValue</th><td class="num">1.98%</td><td class="num">10.5%</td><td class="num">2.49%</td><td class="num">12.3%</td><td class="num">1.80%</td><td class="num">9.3%</td></tr>
+          <tr><th>Pace rule (no fitted parameters)</th><td class="num">1.43%</td><td class="num">8.4%</td><td class="num">1.38%</td><td class="num">8.8%</td><td class="num">1.50%</td><td class="num">8.0%</td></tr>
+          <tr><th>Pace rule × value per MiB</th><td class="num">1.48%</td><td class="num">8.3%</td><td class="num">1.77%</td><td class="num">8.1%</td><td class="num">1.84%</td><td class="num">7.8%</td></tr>
+          <tr><th>LRU-2</th><td class="num">1.20%</td><td class="num">5.7%</td><td class="num">1.62%</td><td class="num">7.5%</td><td class="num">1.15%</td><td class="num">5.1%</td></tr>
+          <tr><th class="sv">Horizon forecast</th><td class="num">0.45%</td><td class="num">4.3%</td><td class="num">1.55%</td><td class="num">3.7%</td><td class="num">0.12%</td><td class="num">0.6%</td></tr>
+          <tr><th>Tool-less first</th><td class="num">0.37%</td><td class="num">2.3%</td><td class="num">0.46%</td><td class="num">2.8%</td><td class="num">0.37%</td><td class="num">2.5%</td></tr>
+          <tr><th>LFU</th><td class="num">−1.35%</td><td class="num">−4.1%</td><td class="num">−1.18%</td><td class="num">−3.3%</td><td class="num">−2.33%</td><td class="num">−7.0%</td></tr>
+        </tbody>
+      </table>
+      <p>Using the same two signals as the model, the pace rule gets about 80% of StateValue's gain without the CPU
+        tier; the fitted model adds 1.3–3.5 points. LRU-2, the classic policy that sees the previous gap implicitly,
+        gets about half to 60%; the horizon forecast gets little, and LFU is worse than LRU.</p>
+
+      <div class="columns">
+        <div class="column">
+          <h3>Which signal carries the gain</h3>
+          <table class="data">
+            <thead><tr><th>Variant (dev, saved vs. LRU)</th><th class="num">Tier on</th><th class="num">Tier off</th></tr></thead>
+            <tbody>
+              <tr class="hl"><th>All signals</th><td class="num">1.98%</td><td class="num">10.5%</td></tr>
+              <tr><th>Without tool types</th><td class="num">1.70%</td><td class="num">9.1%</td></tr>
+              <tr><th>Without the reply signal</th><td class="num">1.55%</td><td class="num">8.5%</td></tr>
+              <tr><th>Without session pace</th><td class="num">1.32%</td><td class="num">7.4%</td></tr>
+              <tr><th>Session pace only</th><td class="num">1.32%</td><td class="num">7.3%</td></tr>
+              <tr><th>Reply signal only</th><td class="num">0.78%</td><td class="num">3.9%</td></tr>
+              <tr><th>Elapsed time and value per MiB only</th><td class="num">0.41%</td><td class="num">2.2%</td></tr>
+              <tr><th>10 s horizon instead of the discount</th><td class="num">1.46%</td><td class="num">7.8%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="column">
+          <h3>Calibration day</h3>
+          <table class="data">
+            <thead><tr><th>Model fitted on (18 held-out cohorts)</th><th class="num">Tier on</th><th class="num">Tier off</th></tr></thead>
+            <tbody>
+              <tr class="hl"><th>Aug 30 (used throughout)</th><td class="num">2.04%</td><td class="num">10.4%</td></tr>
+              <tr><th>Sep 1</th><td class="num">2.05%</td><td class="num">10.0%</td></tr>
+              <tr><th>Sep 2</th><td class="num">2.09%</td><td class="num">10.3%</td></tr>
+              <tr><th>Sep 3</th><td class="num">1.90%</td><td class="num">9.8%</td></tr>
+            </tbody>
+          </table>
+          <p class="note">Estimated TTFT saved vs. LRU on all 18 held-out Sep 4–5 cohorts, which exclude every session seen on
+            earlier days; better than LRU on 18 of 18 cohorts in every case.</p>
+        </div>
+      </div>
+
+      <h3>Projection to a 14B model</h3>
+      <p>The recovery profile measured on Qwen2.5-14B (at 4,096 tokens: reuse 62 ms, restore 107 ms, recompute
+        1,187 ms), at the same token capacity as the 1.5B runs (1,755 MiB = 585 blocks), so the block replay applies
+        unchanged; only path costs differ. These are projections, not 14B replays.</p>
+      <table class="data">
+        <thead><tr><th>Cohorts</th><th>CPU tier</th><th class="num">LRU</th><th class="num">StateValue</th><th class="num">Horizon forecast</th><th class="num">Next-request oracle</th></tr></thead>
+        <tbody>
+          <tr><th>Dev</th><td>on</td><td class="num">73.8 ms</td><td class="num">2.15%</td><td class="num">0.54%</td><td class="num">4.24%</td></tr>
+          <tr><th>Dev</th><td>off</td><td class="num">357.1 ms</td><td class="num">13.7%</td><td class="num">5.8%</td><td class="num">26.0%</td></tr>
+          <tr><th>Held-out</th><td>on</td><td class="num">74.4 ms</td><td class="num">2.73%</td><td class="num">1.75%</td><td class="num">4.70%</td></tr>
+          <tr><th>Held-out</th><td>off</td><td class="num">352.9 ms</td><td class="num">16.7%</td><td class="num">6.0%</td><td class="num">26.2%</td></tr>
+          <tr><th>Fresh</th><td>on</td><td class="num">72.1 ms</td><td class="num">1.89%</td><td class="num">0.0%</td><td class="num">3.98%</td></tr>
+          <tr><th>Fresh</th><td>off</td><td class="num">309.0 ms</td><td class="num">12.7%</td><td class="num">1.1%</td><td class="num">25.1%</td></tr>
+        </tbody>
+      </table>
+      <p>Without the tier StateValue would save about 49 ms per return on 14B (13.7% on dev), against 6 ms
+        (10.5%) on 1.5B: recompute grows faster with model size than reuse does, so the gap a retention decision
+        chooses between widens.</p>
+    </div>
+  </section>
+
+  <!-- Three-request runs -->
+  <section class="section">
+    <div class="container is-max-desktop content section-body">
+      <h2 class="title is-3">Three-request runs: timeouts, the cost gap, and a replay artifact</h2>
+      <p class="note">These earlier live runs replay 48 sessions per held-out day and stop after each session's first
+        two returns (three requests). They compare the timeout and mean-duration baselines and isolate return times
+        and the storage tier.</p>
+
+      <h3>All live baselines, CPU tier off</h3>
+      <p>Six policies replay the same sessions; each column is one held-out day. Without the CPU tier every miss
         is a recompute. Positive = faster than LRU.</p>
       <table class="data">
         <thead><tr><th>Return TTFT saved vs. LRU</th><th class="num">Sep 4</th><th class="num">Sep 5</th><th class="num">Misses (Sep 4 / 5)</th></tr></thead>
@@ -270,8 +396,8 @@
           <tr><th>Fixed TTL</th><td class="num">−4.5%</td><td class="num">−6.7%</td><td class="num">162 / 126</td></tr>
           <tr><th>Adaptive TTL</th><td class="num">−2.7%</td><td class="num">−6.8%</td><td class="num">158 / 124</td></tr>
           <tr><th>Mean-duration</th><td class="num">+0.5%</td><td class="num">−17.0%</td><td class="num">154 / 140</td></tr>
-          <tr><th class="sv">StateValue</th><td class="num">+0.8%</td><td class="num">+0.8%</td><td class="num">154 / 124</td></tr>
-          <tr class="hl"><th class="kr">Known returns</th><td class="num">+8.0%</td><td class="num">+9.1%</td><td class="num">148 / 114</td></tr>
+          <tr><th class="sv">Horizon forecast</th><td class="num">+0.8%</td><td class="num">+0.8%</td><td class="num">154 / 124</td></tr>
+          <tr class="hl"><th>Known returns</th><td class="num">+8.0%</td><td class="num">+9.1%</td><td class="num">148 / 114</td></tr>
         </tbody>
       </table>
       <p><strong>A timeout only evicts earlier.</strong> Neither TTL turned a single LRU miss into a hit in any of four
@@ -281,19 +407,19 @@
         <div class="column">
           <h3>Every replay vs. LRU</h3>
           <figure class="fig">
-            <img src="static/images/fig_policies.svg" alt="Mean return TTFT relative to LRU in the same replay, CPU tier on. Fixed TTL: 5 comparisons, median +2.1%. Adaptive TTL: 2, median +13.5%. Mean-duration: 6, median +1.4%. StateValue: 21, median +1.7%, from −8.4% to +10.7%. Known returns: 9, median −2.7%, from −12.4% to +0.5%.">
-            <figcaption>43 paired comparisons (every 256 MiB replay with LRU and the CPU tier); here negative = faster
-              than LRU. Fitted StateValue sits at a median +1.7% and changes sign between replays; known return times
-              are faster in 7 of 9, by a median 2.7%.</figcaption>
+            <img src="static/images/fig_policies.svg" alt="Mean return TTFT relative to LRU in the same replay, CPU tier on. Fixed TTL: 5 comparisons, median +2.1%. Adaptive TTL: 2, median +13.5%. Mean-duration: 6, median +1.4%. Horizon forecast: 21, median +1.7%, from −8.4% to +10.7%. Known returns: 9, median −2.7%, from −12.4% to +0.5%.">
+            <figcaption>43 paired comparisons (every 256 MiB three-request replay with LRU and the CPU tier); here
+              negative = faster than LRU. The horizon forecast sits at a median +1.7% and changes sign between
+              replays; known return times are faster in 7 of 9, by a median 2.7%.</figcaption>
           </figure>
         </div>
         <div class="column">
           <h3>Isolating return times</h3>
           <figure class="fig">
-            <img src="static/images/fig_information.svg" alt="Misses avoided versus LRU against return-prediction AUC: 4 at AUC 0.66, 14 at 0.77, 12 at 0.91, 14 at 1.00; the fitted p at AUC 0.72 has 2 more misses than LRU.">
+            <img src="static/images/fig_information.svg" alt="Misses avoided versus LRU against return-prediction AUC: 4 at AUC 0.66, 14 at 0.77, 12 at 0.91, 14 at 1.00; the horizon forecast at AUC 0.72 has 2 more misses than LRU.">
             <figcaption>Swap p for the true return label and flip a share of labels; nothing else changes. Known
-              returns avoid 14 of LRU's 120 misses; the fitted p (AUC 0.72) avoids none. Sep 5, CPU tier on; AUC over
-              1,427 eviction decisions.</figcaption>
+              returns avoid 14 of LRU's 120 misses; the horizon forecast (AUC 0.72) avoids none. Sep 5, CPU tier on;
+              AUC over 1,427 eviction decisions.</figcaption>
           </figure>
         </div>
       </div>
@@ -302,7 +428,7 @@
       <div class="columns">
         <div class="column is-7">
           <figure class="fig">
-            <img src="static/images/fig_tier.svg" alt="Return TTFT saved versus LRU with 95% intervals, two replays pooled, CPU tier on versus off. Known returns: +0.3 ms on, +6.9 ms off. 20% labels flipped: +1.3 on, −2.0 off. 30% flipped: +0.2 on, −2.8 off. Fitted StateValue: −0.1 on, +0.6 off.">
+            <img src="static/images/fig_tier.svg" alt="Return TTFT saved versus LRU with 95% intervals, two replays pooled, CPU tier on versus off. Known returns: +0.3 ms on, +6.9 ms off. 20% labels flipped: +1.3 on, −2.0 off. 30% flipped: +0.2 on, −2.8 off. Horizon forecast: −0.1 on, +0.6 off.">
             <figcaption>Return TTFT saved vs. LRU with 95% intervals, two Sep 5 replays pooled.</figcaption>
           </figure>
         </div>
@@ -319,140 +445,26 @@
             in all six cohorts. With 20–30% of labels flipped they fall 1.5–3.3 ms behind LRU.</p>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- Final version -->
-  <section class="section" id="final">
-    <div class="container is-max-desktop content section-body">
-      <h2 class="title is-3">Final version: why the first version tied LRU, and a sequence model that does not</h2>
-
-      <p><strong>A replay artifact.</strong> The replays above take the first three requests of one tool chain per
-        session (a prime and two returns) and then stop. One request in three is therefore a session's last, while in
-        the calibration trace only 57 of 27,650 responses with a tool call (0.2%) end their session. After the cut the
-        last response usually still holds a tool call, so any calibrated forecast expects that context back within
-        seconds. It never comes back, and LRU frees that space simply by ageing it out.</p>
-      <p>An exact block-level replay of vLLM's allocator (it reproduces every allocation and every GPU hit of 168
-        recorded live trials) measures how much this matters on the development days, without the CPU tier:</p>
+      <h3>Why truncated replays mislead</h3>
+      <p>The three-request runs stop every session after its third request. One request in three is therefore a
+        session's last, while in the calibration trace only 57 of 27,650 responses with a tool call (0.2%) end their
+        session. After the cut the last response usually still holds a tool call, so any calibrated forecast expects
+        that context back within seconds. It never comes back, and LRU frees that space simply by ageing it out. On
+        the development days, without the CPU tier, the simulator shows how much this matters:</p>
       <table class="data">
         <thead><tr><th>Knowledge (3-request replay, tier off)</th><th class="num">Estimated TTFT saved vs. LRU</th></tr></thead>
         <tbody>
-          <tr><th>Belady (true next request of every session)</th><td class="num">27.1%</td></tr>
+          <tr><th>Next-request oracle (true next request of every session)</th><td class="num">27.1%</td></tr>
           <tr><th>True return times, but not which sessions ended</th><td class="num">21.7%</td></tr>
           <tr><th>Which sessions ended, model timing</th><td class="num">15.9%</td></tr>
           <tr><th>Best realistic forecast</th><td class="num">4.6%</td></tr>
         </tbody>
       </table>
       <p>Knowing which sessions ended is worth more than anything a forecast can know, and in the three-request replay
-        that knowledge is an artifact of the cut. A new <strong>whole-chain replay</strong> keeps the same sessions,
-        contexts, arrival offsets and first three requests, but replays every request of each tool chain; 85% of chains
-        then end as they do in the trace, with a reply that calls no tool.</p>
-
-      <h3>The sequence model</h3>
-      <p>Same allocator hook and the same value per MiB, but the return estimate is fitted on every adjacent request
-        pair of the calibration day (still Aug 30) and uses two more signals the server sees online:</p>
-      <ul>
-        <li><strong>Did the last reply call a tool?</strong> After a reply without tool calls the next request comes
-          within 10 s 13% of the time (median gap 87 s), against 83% after a tool call.</li>
-        <li><strong>Session pace.</strong> Consecutive log gaps correlate at 0.43: after a gap under 1 s the next is
-          within 5 s 86% of the time, after a gap of 10–30 s 41%.</li>
-      </ul>
-      <p>Elapsed time is continuous, session ends count as "never returns", and the score is
-        E[exp(−R/τ)] × saving/MiB, with R the remaining wait and τ = 2 s chosen on development cohorts only.
-        No policy uses the request count or any oracle field.</p>
-
-      <h3>Live results: complete tool chains, two held-out days</h3>
-      <p>Qwen2.5-1.5B, 256 MiB GPU KV, one RTX A6000. Each day replays the same three cohorts of sessions as the
-        earlier replays, now with every request of each tool chain (1,858 and 2,604 returns per policy); every policy
-        runs each cohort twice, in counterbalanced order. The block simulator reproduces every live allocation and GPU
-        hit of these runs, and its predictions were recorded before they ran.</p>
-      <table class="data">
-        <thead><tr><th>No CPU tier</th><th class="num">Sep 4</th><th class="num">Sep 5</th><th class="num">Both days</th><th class="num">Paired replays faster</th><th class="num">Misses (Sep 4 / 5)</th></tr></thead>
-        <tbody>
-          <tr><th>LRU: mean TTFT after tool calls</th><td class="num">64.8 ms</td><td class="num">48.1 ms</td><td class="num">55.0 ms</td><td class="num"></td><td class="num">918 / 856</td></tr>
-          <tr><th class="sv">StateValue, first version: saved vs. LRU</th><td class="num">2.3%</td><td class="num">2.5%</td><td class="num">2.4%</td><td class="num">10 / 12</td><td class="num">888 / 856</td></tr>
-          <tr class="hl"><th class="kr">StateValue, sequence model: saved vs. LRU</th><td class="num">10.1%</td><td class="num">7.8%</td><td class="num"><strong>8.9%</strong></td><td class="num">12 / 12</td><td class="num">798 / 764</td></tr>
-        </tbody>
-      </table>
-      <p>The live saving is 73% of the offline estimate on both days (estimated 13.9% and 10.7%): placement is exact,
-        but the estimate prices each path at the recovery profile's median cost.</p>
-      <p><strong>With the LMCache tier</strong>, misses again matched the simulator (LRU 918 / 856, first version
-        822 / 740, sequence model 752 / 734), but TTFT was dominated by requests waiting for LMCache lookups, which
-        normally take about 1 ms: 26% and 34% of requests waited more than 100 scheduler steps on the two days, with
-        4 and 12 CPUs, and on Sep 5 the median CPU restore differed by a factor of two between policies.
-        We do not report tier-on TTFT from these runs as a policy effect.</p>
-
-      <h3>Simple rules versus the model (offline, exact placement)</h3>
-      <p class="note">Estimated TTFT saved vs. LRU (negative = slower). Dev: 58 cohorts from Sep 1–3 and Sep 4;
-        test_std: the 6 live cohorts; test_fresh: 12 Sep 5 cohorts never used before.</p>
-      <table class="data">
-        <thead><tr><th>Policy</th><th class="num">Dev on</th><th class="num">Dev off</th><th class="num">test_std on</th><th class="num">test_std off</th><th class="num">test_fresh on</th><th class="num">test_fresh off</th></tr></thead>
-        <tbody>
-          <tr class="hl"><th class="kr">StateValue, sequence model</th><td class="num">1.98%</td><td class="num">10.5%</td><td class="num">2.49%</td><td class="num">12.3%</td><td class="num">1.80%</td><td class="num">9.3%</td></tr>
-          <tr><th>Pace rule (no fitted parameters)</th><td class="num">1.43%</td><td class="num">8.4%</td><td class="num">1.38%</td><td class="num">8.8%</td><td class="num">1.50%</td><td class="num">8.0%</td></tr>
-          <tr><th>Pace rule × value per MiB</th><td class="num">1.48%</td><td class="num">8.3%</td><td class="num">1.77%</td><td class="num">8.1%</td><td class="num">1.84%</td><td class="num">7.8%</td></tr>
-          <tr><th>LRU-2</th><td class="num">1.20%</td><td class="num">5.7%</td><td class="num">1.62%</td><td class="num">7.5%</td><td class="num">1.15%</td><td class="num">5.1%</td></tr>
-          <tr><th class="sv">StateValue, first version</th><td class="num">0.45%</td><td class="num">4.3%</td><td class="num">1.55%</td><td class="num">3.7%</td><td class="num">0.12%</td><td class="num">0.6%</td></tr>
-          <tr><th>LRU, replies without tool calls first</th><td class="num">0.37%</td><td class="num">2.3%</td><td class="num">0.46%</td><td class="num">2.8%</td><td class="num">0.37%</td><td class="num">2.5%</td></tr>
-          <tr><th>LFU</th><td class="num">−1.35%</td><td class="num">−4.1%</td><td class="num">−1.18%</td><td class="num">−3.3%</td><td class="num">−2.33%</td><td class="num">−7.0%</td></tr>
-          <tr><th>Belady (upper bound)</th><td class="num">3.85%</td><td class="num">19.7%</td><td class="num">4.23%</td><td class="num">19.7%</td><td class="num">3.60%</td><td class="num">18.3%</td></tr>
-        </tbody>
-      </table>
-      <p>The pace rule has no fitted parameters: it expects a session back after its previous gap, as long again as it
-        has already waited once overdue, and never after a reply without tool calls. Using the same two signals as the
-        model, it gets about 80% of the model's gain without the CPU tier; the fitted model adds 1.3–3.5 points.
-        LRU-2, the classic policy that sees the previous gap implicitly, gets about half to 60%; LFU is worse than LRU.</p>
-
-      <div class="columns">
-        <div class="column">
-          <h3>Which signal carries the gain</h3>
-          <table class="data">
-            <thead><tr><th>Variant (dev, saved vs. LRU)</th><th class="num">Tier on</th><th class="num">Tier off</th></tr></thead>
-            <tbody>
-              <tr class="hl"><th>All signals</th><td class="num">1.98%</td><td class="num">10.5%</td></tr>
-              <tr><th>Without tool types</th><td class="num">1.70%</td><td class="num">9.1%</td></tr>
-              <tr><th>Without the reply signal</th><td class="num">1.55%</td><td class="num">8.5%</td></tr>
-              <tr><th>Without session pace</th><td class="num">1.32%</td><td class="num">7.4%</td></tr>
-              <tr><th>Session pace only</th><td class="num">1.32%</td><td class="num">7.3%</td></tr>
-              <tr><th>Reply signal only</th><td class="num">0.78%</td><td class="num">3.9%</td></tr>
-              <tr><th>Elapsed time and value per MiB only</th><td class="num">0.41%</td><td class="num">2.2%</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="column">
-          <h3>Calibration day</h3>
-          <table class="data">
-            <thead><tr><th>Model fitted on (18 test cohorts)</th><th class="num">Tier on</th><th class="num">Tier off</th></tr></thead>
-            <tbody>
-              <tr class="hl"><th>Aug 30 (used throughout)</th><td class="num">2.04%</td><td class="num">10.4%</td></tr>
-              <tr><th>Sep 1</th><td class="num">2.05%</td><td class="num">10.0%</td></tr>
-              <tr><th>Sep 2</th><td class="num">2.09%</td><td class="num">10.3%</td></tr>
-              <tr><th>Sep 3</th><td class="num">1.90%</td><td class="num">9.8%</td></tr>
-            </tbody>
-          </table>
-          <p class="note">Estimated TTFT saved vs. LRU on all Sep 4–5 test cohorts, which exclude every session seen on
-            earlier days; better than LRU on 18 of 18 cohorts in every case.</p>
-        </div>
-      </div>
-
-      <h3>Projection to a 14B model</h3>
-      <p>The recovery profile measured on Qwen2.5-14B (at 4,096 tokens: reuse 62 ms, restore 107 ms, recompute
-        1,187 ms), at the same token capacity as the 1.5B runs (1,755 MiB = 585 blocks), so the block replay applies
-        unchanged; only path costs differ. These are projections, not 14B replays.</p>
-      <table class="data">
-        <thead><tr><th>Cohorts</th><th>CPU tier</th><th class="num">LRU</th><th class="num">Sequence model</th><th class="num">First version</th><th class="num">Belady</th></tr></thead>
-        <tbody>
-          <tr><th>Dev</th><td>on</td><td class="num">73.8 ms</td><td class="num">2.15%</td><td class="num">0.54%</td><td class="num">4.24%</td></tr>
-          <tr><th>Dev</th><td>off</td><td class="num">357.1 ms</td><td class="num">13.7%</td><td class="num">5.8%</td><td class="num">26.0%</td></tr>
-          <tr><th>test_std</th><td>on</td><td class="num">74.4 ms</td><td class="num">2.73%</td><td class="num">1.75%</td><td class="num">4.70%</td></tr>
-          <tr><th>test_std</th><td>off</td><td class="num">352.9 ms</td><td class="num">16.7%</td><td class="num">6.0%</td><td class="num">26.2%</td></tr>
-          <tr><th>test_fresh</th><td>on</td><td class="num">72.1 ms</td><td class="num">1.89%</td><td class="num">0.0%</td><td class="num">3.98%</td></tr>
-          <tr><th>test_fresh</th><td>off</td><td class="num">309.0 ms</td><td class="num">12.7%</td><td class="num">1.1%</td><td class="num">25.1%</td></tr>
-        </tbody>
-      </table>
-      <p>Without the tier the sequence model would save about 49 ms per return on 14B (13.7% on dev), against 6 ms
-        (10.5%) on 1.5B: recompute grows faster with model size than reuse does, so the gap a retention decision
-        chooses between widens.</p>
+        that knowledge is an artifact of the cut. The whole-chain replay above keeps the same sessions, contexts,
+        arrival offsets and first three requests, but replays every request of each tool chain; 85% of chains then
+        end as they do in the trace, with a reply that calls no tool.</p>
     </div>
   </section>
 
@@ -468,15 +480,18 @@
             CPU copy and 8.5% without one.</p>
           <p><strong>A timeout is not a value.</strong> Fixed or per-tool, a TTL only evicts earlier than LRU: it frees
             3–6% of GPU KV but never avoided a single miss.</p>
-          <p><strong>Rank per byte, keep prefixes whole.</strong> Without size normalization misses rise by half, and
-            even a 16-token restore costs 12–22 ms.</p>
+          <p><strong>Rank per byte, keep prefixes whole.</strong> Without size normalization half again as many
+            returns need a restore, and even a 16-token restore costs 12–22 ms.</p>
           <p><strong>Model the sequence, not only the gap.</strong> Whether a reply called a tool and how fast the
             session moves cut mean TTFT after tool calls by 8.9% live without a CPU tier; a rule with no fitted
             parameters using the same two signals gets about 80% of that.</p>
+          <p><strong>Replay whole sessions.</strong> Truncated replays manufacture session ends that favor recency
+            over any calibrated forecast.</p>
         </div>
         <div class="column card-list">
           <h2 class="title is-4">Limitations</h2>
-          <p><strong>Ample memory.</strong> At 512 MiB GPU KV, LRU and StateValue miss on the same 70 of 192 returns.</p>
+          <p><strong>Budget extremes.</strong> At 128 MiB GPU KV even the next-request oracle gains only 3.2%, and at
+            1 GiB LRU misses few returns; the gain peaks between.</p>
           <p><strong>Short prefixes.</strong> At 512 tokens a recompute costs only 6 ms more than a restore, so
             dropping them is nearly free.</p>
           <p><strong>Weak prediction.</strong> With a CPU tier, below AUC ≈ 0.77 exact costs do not beat recency.
@@ -491,6 +506,34 @@
             measured path costs.</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- Reproduce -->
+  <section class="section" id="reproduce">
+    <div class="container is-max-desktop content section-body">
+      <h2 class="title is-3">Reproduce the central result</h2>
+      <p>The <a href="https://github.com/Cas7i11A/StateValue" target="_blank">repository</a> holds the eviction hook,
+        the return models, the exact block replay, the job scripts and the machine-readable reports behind every
+        number above. Its README follows an artifact-evaluation layout; the short version:</p>
+      <p><strong>Install</strong> (GPU node, CUDA 12.9, about 15 min): <code>bash setup.sh</code>, then
+        <code>bash setup.sh --lmcache</code>. The environment is pinned in
+        <code>environment/requirements-cu129.txt</code>, with a full lock file beside it.</p>
+      <p><strong>Smoke test</strong> (about 3 s on CPU, under 2 min with the GPU check):
+        <code>bash scripts/smoke_test.sh</code>. It runs 102 unit tests, regenerates the live table from the
+        committed reports, compares it with the paper and ends with <code>SMOKE TEST PASSED</code>.</p>
+      <p><strong>Central result</strong> (the live table above, two GPU jobs of 1.1 and 1.4 h):</p>
+<pre>sbatch --export=ALL,DAY=2026-09-04,CPU_CACHE=none,RUN_NAME=repro_sep04_tier_off experiments/live_policy_chains/job.sh
+sbatch --export=ALL,DAY=2026-09-05,CPU_CACHE=none,RUN_NAME=repro_sep05_tier_off experiments/live_policy_chains/job.sh
+python experiments/live_policy_chains/central_result.py \
+  --tier-off experiments/live_policy_chains/repro_sep04_tier_off experiments/live_policy_chains/repro_sep05_tier_off</pre>
+      <p><strong>What to expect.</strong> Placement is deterministic, so miss counts and recovery paths match
+        exactly; TTFT is wall time and varies by node. In our 12 paired replays StateValue ranged from −5.6% to
+        −13.1% against LRU (pooled −8.9%, 95% interval −12.9% to −5.6%); a rerun should be faster than LRU in
+        almost every pair. <code>figures/make_eval.py</code> redraws the results figure from the same reports.</p>
+      <p><strong>Manifest.</strong> <code>manifest.json</code> lists the seeds, run configurations, model
+        revisions, tool versions, machines, resource budgets and the SHA-256 of every input and report; it is
+        generated by <code>scripts/make_manifest.py</code>.</p>
     </div>
   </section>
 

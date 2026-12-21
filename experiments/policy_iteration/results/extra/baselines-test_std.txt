@@ -1,0 +1,18 @@
+== tier on: 6 cohorts, 2231 returns, LRU 25.97 ms/return
+live_statevalue_seq          misses   743 missing-tok  1938480 est   25.33 ms ( -2.49%) cohorts better/worse   6/  0
+pace_rule_value              misses   777 missing-tok  2046752 est   25.51 ms ( -1.77%) cohorts better/worse   6/  0
+lru2                         misses   792 missing-tok  2123600 est   25.55 ms ( -1.62%) cohorts better/worse   6/  0
+statevalue                   misses   781 missing-tok  2196336 est   25.57 ms ( -1.55%) cohorts better/worse   5/  1
+pace_rule                    misses   811 missing-tok  2081600 est   25.61 ms ( -1.38%) cohorts better/worse   6/  0
+recency_notool               misses   862 missing-tok  2318000 est   25.85 ms ( -0.46%) cohorts better/worse   6/  0
+lru                          misses   887 missing-tok  2424592 est   25.97 ms ( +0.00%) cohorts better/worse   0/  0
+lfu                          misses   937 missing-tok  2547824 est   26.28 ms ( +1.18%) cohorts better/worse   2/  4
+== tier off: 6 cohorts, 2231 returns, LRU 57.25 ms/return
+live_statevalue_seq          misses   781 missing-tok  1955456 est   50.20 ms (-12.32%) cohorts better/worse   6/  0
+pace_rule                    misses   811 missing-tok  2081600 est   52.21 ms ( -8.80%) cohorts better/worse   6/  0
+pace_rule_value              misses   845 missing-tok  2116544 est   52.60 ms ( -8.13%) cohorts better/worse   6/  0
+lru2                         misses   792 missing-tok  2123600 est   52.93 ms ( -7.54%) cohorts better/worse   5/  1
+statevalue                   misses   872 missing-tok  2297680 est   55.12 ms ( -3.72%) cohorts better/worse   6/  0
+recency_notool               misses   862 missing-tok  2318000 est   55.68 ms ( -2.75%) cohorts better/worse   6/  0
+lru                          misses   887 missing-tok  2424592 est   57.25 ms ( +0.00%) cohorts better/worse   0/  0
+lfu                          misses   937 missing-tok  2547824 est   59.12 ms ( +3.26%) cohorts better/worse   1/  5

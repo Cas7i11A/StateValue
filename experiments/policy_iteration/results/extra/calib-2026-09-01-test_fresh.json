@@ -1,0 +1,491 @@
+{
+"split": "test_fresh",
+"chains": true,
+"gpu_mib": 256,
+"set": "candidates",
+"costs": "/insomnia001/home/bx2244/statevalue/StateValue/experiments/recovery_cost_profile/results.json",
+"seq": "runs/sim/seq-2026-09-01.json",
+"day": null,
+"rows": [
+{
+"day": "2026-09-05",
+"seed": 45,
+"tier": true,
+"policy": "lru",
+"returns": 452,
+"misses": 156,
+"missing_tokens": 375936,
+"est_ms": 11056.58092887461
+},
+{
+"day": "2026-09-05",
+"seed": 45,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 452,
+"misses": 134,
+"missing_tokens": 322336,
+"est_ms": 10868.052945334057
+},
+{
+"day": "2026-09-05",
+"seed": 45,
+"tier": false,
+"policy": "lru",
+"returns": 452,
+"misses": 156,
+"missing_tokens": 375936,
+"est_ms": 21471.645422812613
+},
+{
+"day": "2026-09-05",
+"seed": 45,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 452,
+"misses": 139,
+"missing_tokens": 312496,
+"est_ms": 19394.77953478464
+},
+{
+"day": "2026-09-05",
+"seed": 46,
+"tier": true,
+"policy": "lru",
+"returns": 340,
+"misses": 133,
+"missing_tokens": 354176,
+"est_ms": 8618.51560105788
+},
+{
+"day": "2026-09-05",
+"seed": 46,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 340,
+"misses": 110,
+"missing_tokens": 287920,
+"est_ms": 8372.182566883566
+},
+{
+"day": "2026-09-05",
+"seed": 46,
+"tier": false,
+"policy": "lru",
+"returns": 340,
+"misses": 133,
+"missing_tokens": 354176,
+"est_ms": 18675.18145056736
+},
+{
+"day": "2026-09-05",
+"seed": 46,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 340,
+"misses": 118,
+"missing_tokens": 284368,
+"est_ms": 16326.438321017531
+},
+{
+"day": "2026-09-05",
+"seed": 47,
+"tier": true,
+"policy": "lru",
+"returns": 154,
+"misses": 60,
+"missing_tokens": 161808,
+"est_ms": 4020.9988953120046
+},
+{
+"day": "2026-09-05",
+"seed": 47,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 154,
+"misses": 49,
+"missing_tokens": 144224,
+"est_ms": 3936.2323451587145
+},
+{
+"day": "2026-09-05",
+"seed": 47,
+"tier": false,
+"policy": "lru",
+"returns": 154,
+"misses": 60,
+"missing_tokens": 161808,
+"est_ms": 8648.824358714977
+},
+{
+"day": "2026-09-05",
+"seed": 47,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 154,
+"misses": 59,
+"missing_tokens": 141328,
+"est_ms": 7950.077578150542
+},
+{
+"day": "2026-09-05",
+"seed": 48,
+"tier": true,
+"policy": "lru",
+"returns": 468,
+"misses": 139,
+"missing_tokens": 320864,
+"est_ms": 11175.606580365638
+},
+{
+"day": "2026-09-05",
+"seed": 48,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 468,
+"misses": 122,
+"missing_tokens": 284672,
+"est_ms": 11002.912538153396
+},
+{
+"day": "2026-09-05",
+"seed": 48,
+"tier": false,
+"policy": "lru",
+"returns": 468,
+"misses": 139,
+"missing_tokens": 320864,
+"est_ms": 20121.770944722513
+},
+{
+"day": "2026-09-05",
+"seed": 48,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 468,
+"misses": 125,
+"missing_tokens": 268944,
+"est_ms": 18383.29374751656
+},
+{
+"day": "2026-09-05",
+"seed": 49,
+"tier": true,
+"policy": "lru",
+"returns": 510,
+"misses": 210,
+"missing_tokens": 556448,
+"est_ms": 13270.81216798615
+},
+{
+"day": "2026-09-05",
+"seed": 49,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 510,
+"misses": 184,
+"missing_tokens": 453600,
+"est_ms": 12997.575326124206
+},
+{
+"day": "2026-09-05",
+"seed": 49,
+"tier": false,
+"policy": "lru",
+"returns": 510,
+"misses": 210,
+"missing_tokens": 556448,
+"est_ms": 29211.034946595017
+},
+{
+"day": "2026-09-05",
+"seed": 49,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 510,
+"misses": 187,
+"missing_tokens": 455360,
+"est_ms": 25942.060714001607
+},
+{
+"day": "2026-09-05",
+"seed": 50,
+"tier": true,
+"policy": "lru",
+"returns": 362,
+"misses": 133,
+"missing_tokens": 415376,
+"est_ms": 9564.26781549817
+},
+{
+"day": "2026-09-05",
+"seed": 50,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 362,
+"misses": 120,
+"missing_tokens": 341712,
+"est_ms": 9389.616997552366
+},
+{
+"day": "2026-09-05",
+"seed": 50,
+"tier": false,
+"policy": "lru",
+"returns": 362,
+"misses": 133,
+"missing_tokens": 415376,
+"est_ms": 21835.135233901376
+},
+{
+"day": "2026-09-05",
+"seed": 50,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 362,
+"misses": 124,
+"missing_tokens": 344256,
+"est_ms": 19374.189801368953
+},
+{
+"day": "2026-09-05",
+"seed": 51,
+"tier": true,
+"policy": "lru",
+"returns": 465,
+"misses": 185,
+"missing_tokens": 512304,
+"est_ms": 12377.01740254488
+},
+{
+"day": "2026-09-05",
+"seed": 51,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 465,
+"misses": 161,
+"missing_tokens": 432496,
+"est_ms": 12133.411378879828
+},
+{
+"day": "2026-09-05",
+"seed": 51,
+"tier": false,
+"policy": "lru",
+"returns": 465,
+"misses": 185,
+"missing_tokens": 512304,
+"est_ms": 27185.173296116947
+},
+{
+"day": "2026-09-05",
+"seed": 51,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 465,
+"misses": 165,
+"missing_tokens": 436896,
+"est_ms": 24673.696669381527
+},
+{
+"day": "2026-09-05",
+"seed": 52,
+"tier": true,
+"policy": "lru",
+"returns": 507,
+"misses": 102,
+"missing_tokens": 266544,
+"est_ms": 11992.286691853224
+},
+{
+"day": "2026-09-05",
+"seed": 52,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 507,
+"misses": 83,
+"missing_tokens": 230688,
+"est_ms": 11820.75262843864
+},
+{
+"day": "2026-09-05",
+"seed": 52,
+"tier": false,
+"policy": "lru",
+"returns": 507,
+"misses": 102,
+"missing_tokens": 266544,
+"est_ms": 19610.957822382254
+},
+{
+"day": "2026-09-05",
+"seed": 52,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 507,
+"misses": 95,
+"missing_tokens": 230432,
+"est_ms": 18394.794351980883
+},
+{
+"day": "2026-09-05",
+"seed": 53,
+"tier": true,
+"policy": "lru",
+"returns": 394,
+"misses": 98,
+"missing_tokens": 239584,
+"est_ms": 9063.030467881617
+},
+{
+"day": "2026-09-05",
+"seed": 53,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 394,
+"misses": 85,
+"missing_tokens": 217200,
+"est_ms": 8983.603273838526
+},
+{
+"day": "2026-09-05",
+"seed": 53,
+"tier": false,
+"policy": "lru",
+"returns": 394,
+"misses": 98,
+"missing_tokens": 239584,
+"est_ms": 15786.903313544612
+},
+{
+"day": "2026-09-05",
+"seed": 53,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 394,
+"misses": 100,
+"missing_tokens": 212912,
+"est_ms": 14893.676676279143
+},
+{
+"day": "2026-09-05",
+"seed": 54,
+"tier": true,
+"policy": "lru",
+"returns": 227,
+"misses": 97,
+"missing_tokens": 276064,
+"est_ms": 5970.361251062059
+},
+{
+"day": "2026-09-05",
+"seed": 54,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 227,
+"misses": 86,
+"missing_tokens": 239280,
+"est_ms": 5871.748027295325
+},
+{
+"day": "2026-09-05",
+"seed": 54,
+"tier": false,
+"policy": "lru",
+"returns": 227,
+"misses": 97,
+"missing_tokens": 276064,
+"est_ms": 14033.56228010109
+},
+{
+"day": "2026-09-05",
+"seed": 54,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 227,
+"misses": 89,
+"missing_tokens": 236960,
+"est_ms": 12688.708818489704
+},
+{
+"day": "2026-09-05",
+"seed": 55,
+"tier": true,
+"policy": "lru",
+"returns": 218,
+"misses": 103,
+"missing_tokens": 281760,
+"est_ms": 5797.603335979147
+},
+{
+"day": "2026-09-05",
+"seed": 55,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 218,
+"misses": 81,
+"missing_tokens": 214144,
+"est_ms": 5591.223754707244
+},
+{
+"day": "2026-09-05",
+"seed": 55,
+"tier": false,
+"policy": "lru",
+"returns": 218,
+"misses": 103,
+"missing_tokens": 281760,
+"est_ms": 13910.59225216998
+},
+{
+"day": "2026-09-05",
+"seed": 55,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 218,
+"misses": 90,
+"missing_tokens": 226288,
+"est_ms": 12092.54368845532
+},
+{
+"day": "2026-09-05",
+"seed": 56,
+"tier": true,
+"policy": "lru",
+"returns": 287,
+"misses": 127,
+"missing_tokens": 306880,
+"est_ms": 7356.99007063522
+},
+{
+"day": "2026-09-05",
+"seed": 56,
+"tier": true,
+"policy": "live_statevalue_seq",
+"returns": 287,
+"misses": 100,
+"missing_tokens": 278688,
+"est_ms": 7177.913395571522
+},
+{
+"day": "2026-09-05",
+"seed": 56,
+"tier": false,
+"policy": "lru",
+"returns": 287,
+"misses": 127,
+"missing_tokens": 306880,
+"est_ms": 15901.5880298788
+},
+{
+"day": "2026-09-05",
+"seed": 56,
+"tier": false,
+"policy": "live_statevalue_seq",
+"returns": 287,
+"misses": 122,
+"missing_tokens": 286864,
+"est_ms": 15267.668257958765
+}
+]
+}

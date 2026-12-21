@@ -1,0 +1,6 @@
+== tier on: 12 cohorts, 4384 returns, LRU 25.15 ms/return
+live_statevalue_seq          misses  1324 missing-tok  3449056 est   24.70 ms ( -1.80%) cohorts better/worse  12/  0
+lru                          misses  1543 missing-tok  4067744 est   25.15 ms ( +0.00%) cohorts better/worse   0/  0
+== tier off: 12 cohorts, 4384 returns, LRU 51.64 ms/return
+live_statevalue_seq          misses  1425 missing-tok  3435680 est   46.82 ms ( -9.33%) cohorts better/worse  12/  0
+lru                          misses  1543 missing-tok  4067744 est   51.64 ms ( +0.00%) cohorts better/worse   0/  0

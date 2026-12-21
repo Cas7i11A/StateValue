@@ -1,5 +1,9 @@
 # TTL baselines: fixed, adaptive per tool, and Mean-duration
 
+Names: in code, `statevalue_seq` is StateValue as described in the paper, `statevalue` is the
+horizon-forecast baseline (the same score with P(return within 10 s)), and `belady` is the
+next-request oracle.
+
 Is a per-tool timeout enough, without ranking prefixes by recovery value?
 Six arms replay the same frozen held-out cohorts:
 
@@ -9,8 +13,8 @@ Six arms replay the same frozen held-out cohorts:
 | Fixed TTL | prefixes idle for more than 10 s |
 | Adaptive TTL | prefixes idle past their tool's quantile q of Aug 30 gaps |
 | Mean-duration | lowest saving ÷ the tool's mean wait (cost-aware) |
-| StateValue | lowest p · ΔC ÷ M (first version) |
-| Known returns | StateValue with the true return label (`statevalue_oracle_no_end`) |
+| Horizon forecast | lowest p · ΔC ÷ M, p = P(return within 10 s) (`statevalue`) |
+| Known returns | the horizon forecast with the true return label (`statevalue_oracle_no_end`) |
 
 **Adaptive TTL.** q = 0.839, the share of Aug 30 gaps under 10 s, so both TTLs
 cover the same 84% of calibration returns. Per-tool TTLs range from 3.7 s
@@ -29,7 +33,7 @@ measured requests, zero preemptions and passes all checks.
 TTFT after a tool call, saved vs LRU in the same run, with 95% bootstrap
 intervals; positive = faster. After the comma: misses out of 192 returns.
 
-| Run | LRU | Fixed TTL | Adaptive TTL | Mean-duration | StateValue | Known returns |
+| Run | LRU | Fixed TTL | Adaptive TTL | Mean-duration | Horizon forecast | Known returns |
 |---|---:|---:|---:|---:|---:|---:|
 | Sep 4, tier off | 89.9 ms, 156 | −4.1 [−6.9, −1.7], 162 | −2.4 [−4.2, −1.1], 158 | +0.5 [−3.7, +4.6], 154 | +0.7 [−3.5, +4.9], 154 | **+7.2 [+3.4, +11.3]**, 148 |
 | Sep 5, tier off | 76.8 ms, 120 | −5.2 [−8.3, −2.5], 126 | −5.3 [−8.4, −2.5], 124 | −13.0 [−17.9, −8.2], 140 | +0.6 [−3.0, +4.5], 124 | **+7.0 [+2.7, +11.5]**, 114 |

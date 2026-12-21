@@ -1,0 +1,138 @@
+
+### 1. Model-free and classic baselines, development cohorts (Sep 1-3, Sep 4 seeds 45+), 256 MiB
+files: baselines-dev-2026-09-01, baselines-dev-2026-09-02, baselines-dev-2026-09-03, baselines-dev-2026-09-04
+== tier on: 58 cohorts, 17926 returns, LRU 25.80 ms/return
+live_statevalue_seq          misses  5665 missing-tok 16561744 est   25.29 ms ( -1.98%) cohorts better/worse  58/  0
+pace_rule_value              misses  5881 missing-tok 17154992 est   25.42 ms ( -1.48%) cohorts better/worse  56/  2
+pace_rule                    misses  6016 missing-tok 17079888 est   25.43 ms ( -1.43%) cohorts better/worse  56/  2
+lru2                         misses  6098 missing-tok 17901600 est   25.49 ms ( -1.20%) cohorts better/worse  55/  3
+statevalue                   misses  6110 missing-tok 18764464 est   25.69 ms ( -0.45%) cohorts better/worse  36/ 22
+recency_notool               misses  6449 missing-tok 18982352 est   25.71 ms ( -0.37%) cohorts better/worse  55/  0
+lru                          misses  6601 missing-tok 19689152 est   25.80 ms ( +0.00%) cohorts better/worse   0/  0
+lfu                          misses  7101 missing-tok 20936576 est   26.15 ms ( +1.35%) cohorts better/worse  12/ 46
+== tier off: 58 cohorts, 17926 returns, LRU 58.00 ms/return
+live_statevalue_seq          misses  5965 missing-tok 16456288 est   51.90 ms (-10.51%) cohorts better/worse  58/  0
+pace_rule                    misses  6016 missing-tok 17079888 est   53.16 ms ( -8.35%) cohorts better/worse  58/  0
+pace_rule_value              misses  6147 missing-tok 17137408 est   53.18 ms ( -8.30%) cohorts better/worse  58/  0
+lru2                         misses  6098 missing-tok 17901600 est   54.71 ms ( -5.67%) cohorts better/worse  57/  1
+statevalue                   misses  6699 missing-tok 18503024 est   55.51 ms ( -4.30%) cohorts better/worse  46/ 12
+recency_notool               misses  6449 missing-tok 18982352 est   56.69 ms ( -2.25%) cohorts better/worse  58/  0
+lru                          misses  6601 missing-tok 19689152 est   58.00 ms ( +0.00%) cohorts better/worse   0/  0
+lfu                          misses  7101 missing-tok 20936576 est   60.34 ms ( +4.05%) cohorts better/worse  16/ 42
+
+### 1. Baselines, test_std (Sep 4-5 seeds 42-44, the live cohorts)
+files: baselines-test_std
+== tier on: 6 cohorts, 2231 returns, LRU 25.97 ms/return
+live_statevalue_seq          misses   743 missing-tok  1938480 est   25.33 ms ( -2.49%) cohorts better/worse   6/  0
+pace_rule_value              misses   777 missing-tok  2046752 est   25.51 ms ( -1.77%) cohorts better/worse   6/  0
+lru2                         misses   792 missing-tok  2123600 est   25.55 ms ( -1.62%) cohorts better/worse   6/  0
+statevalue                   misses   781 missing-tok  2196336 est   25.57 ms ( -1.55%) cohorts better/worse   5/  1
+pace_rule                    misses   811 missing-tok  2081600 est   25.61 ms ( -1.38%) cohorts better/worse   6/  0
+recency_notool               misses   862 missing-tok  2318000 est   25.85 ms ( -0.46%) cohorts better/worse   6/  0
+lru                          misses   887 missing-tok  2424592 est   25.97 ms ( +0.00%) cohorts better/worse   0/  0
+lfu                          misses   937 missing-tok  2547824 est   26.28 ms ( +1.18%) cohorts better/worse   2/  4
+== tier off: 6 cohorts, 2231 returns, LRU 57.25 ms/return
+live_statevalue_seq          misses   781 missing-tok  1955456 est   50.20 ms (-12.32%) cohorts better/worse   6/  0
+pace_rule                    misses   811 missing-tok  2081600 est   52.21 ms ( -8.80%) cohorts better/worse   6/  0
+pace_rule_value              misses   845 missing-tok  2116544 est   52.60 ms ( -8.13%) cohorts better/worse   6/  0
+lru2                         misses   792 missing-tok  2123600 est   52.93 ms ( -7.54%) cohorts better/worse   5/  1
+statevalue                   misses   872 missing-tok  2297680 est   55.12 ms ( -3.72%) cohorts better/worse   6/  0
+recency_notool               misses   862 missing-tok  2318000 est   55.68 ms ( -2.75%) cohorts better/worse   6/  0
+lru                          misses   887 missing-tok  2424592 est   57.25 ms ( +0.00%) cohorts better/worse   0/  0
+lfu                          misses   937 missing-tok  2547824 est   59.12 ms ( +3.26%) cohorts better/worse   1/  5
+
+### 1. Baselines, test_fresh (Sep 5 seeds 45+)
+files: baselines-test_fresh
+== tier on: 12 cohorts, 4384 returns, LRU 25.15 ms/return
+pace_rule_value              misses  1327 missing-tok  3468848 est   24.69 ms ( -1.84%) cohorts better/worse  12/  0
+live_statevalue_seq          misses  1324 missing-tok  3449056 est   24.70 ms ( -1.80%) cohorts better/worse  12/  0
+pace_rule                    misses  1387 missing-tok  3515776 est   24.77 ms ( -1.50%) cohorts better/worse  12/  0
+lru2                         misses  1416 missing-tok  3704672 est   24.86 ms ( -1.15%) cohorts better/worse  11/  1
+recency_notool               misses  1504 missing-tok  3892688 est   25.06 ms ( -0.37%) cohorts better/worse  11/  0
+statevalue                   misses  1461 missing-tok  4001120 est   25.12 ms ( -0.12%) cohorts better/worse   7/  5
+lru                          misses  1543 missing-tok  4067744 est   25.15 ms ( +0.00%) cohorts better/worse   0/  0
+lfu                          misses  1743 missing-tok  4530576 est   25.74 ms ( +2.33%) cohorts better/worse   2/ 10
+== tier off: 12 cohorts, 4384 returns, LRU 51.64 ms/return
+live_statevalue_seq          misses  1425 missing-tok  3435680 est   46.82 ms ( -9.33%) cohorts better/worse  12/  0
+pace_rule                    misses  1387 missing-tok  3515776 est   47.53 ms ( -7.95%) cohorts better/worse  12/  0
+pace_rule_value              misses  1421 missing-tok  3533984 est   47.59 ms ( -7.84%) cohorts better/worse  12/  0
+lru2                         misses  1416 missing-tok  3704672 est   48.99 ms ( -5.13%) cohorts better/worse  11/  1
+recency_notool               misses  1504 missing-tok  3892688 est   50.35 ms ( -2.50%) cohorts better/worse  12/  0
+statevalue                   misses  1747 missing-tok  4084400 est   51.35 ms ( -0.56%) cohorts better/worse   6/  6
+lru                          misses  1543 missing-tok  4067744 est   51.64 ms ( +0.00%) cohorts better/worse   0/  0
+lfu                          misses  1743 missing-tok  4530576 est   55.25 ms ( +6.98%) cohorts better/worse   1/ 11
+
+### 2. Sequence model fitted on 2026-08-30, test_std + test_fresh
+files: calib-2026-08-30-test_fresh, calib-2026-08-30-test_std
+== tier on: 18 cohorts, 6615 returns, LRU 25.43 ms/return
+live_statevalue_seq          misses  2067 missing-tok  5387536 est   24.91 ms ( -2.04%) cohorts better/worse  18/  0
+lru                          misses  2430 missing-tok  6492336 est   25.43 ms ( +0.00%) cohorts better/worse   0/  0
+== tier off: 18 cohorts, 6615 returns, LRU 53.53 ms/return
+live_statevalue_seq          misses  2206 missing-tok  5391136 est   47.96 ms (-10.41%) cohorts better/worse  18/  0
+lru                          misses  2430 missing-tok  6492336 est   53.53 ms ( +0.00%) cohorts better/worse   0/  0
+
+### 2. Sequence model fitted on 2026-09-01, test_std + test_fresh
+files: calib-2026-09-01-test_fresh, calib-2026-09-01-test_std
+== tier on: 18 cohorts, 6615 returns, LRU 25.43 ms/return
+live_statevalue_seq          misses  2071 missing-tok  5419296 est   24.91 ms ( -2.05%) cohorts better/worse  18/  0
+lru                          misses  2430 missing-tok  6492336 est   25.43 ms ( +0.00%) cohorts better/worse   0/  0
+== tier off: 18 cohorts, 6615 returns, LRU 53.53 ms/return
+live_statevalue_seq          misses  2212 missing-tok  5431456 est   48.16 ms (-10.04%) cohorts better/worse  18/  0
+lru                          misses  2430 missing-tok  6492336 est   53.53 ms ( +0.00%) cohorts better/worse   0/  0
+
+### 2. Sequence model fitted on 2026-09-02, test_std + test_fresh
+files: calib-2026-09-02-test_fresh, calib-2026-09-02-test_std
+== tier on: 18 cohorts, 6615 returns, LRU 25.43 ms/return
+live_statevalue_seq          misses  2063 missing-tok  5387920 est   24.90 ms ( -2.09%) cohorts better/worse  18/  0
+lru                          misses  2430 missing-tok  6492336 est   25.43 ms ( +0.00%) cohorts better/worse   0/  0
+== tier off: 18 cohorts, 6615 returns, LRU 53.53 ms/return
+live_statevalue_seq          misses  2195 missing-tok  5402448 est   48.01 ms (-10.31%) cohorts better/worse  18/  0
+lru                          misses  2430 missing-tok  6492336 est   53.53 ms ( +0.00%) cohorts better/worse   0/  0
+
+### 2. Sequence model fitted on 2026-09-03, test_std + test_fresh
+files: calib-2026-09-03-test_fresh, calib-2026-09-03-test_std
+== tier on: 18 cohorts, 6615 returns, LRU 25.43 ms/return
+live_statevalue_seq          misses  2093 missing-tok  5443552 est   24.94 ms ( -1.90%) cohorts better/worse  18/  0
+lru                          misses  2430 missing-tok  6492336 est   25.43 ms ( +0.00%) cohorts better/worse   0/  0
+== tier off: 18 cohorts, 6615 returns, LRU 53.53 ms/return
+live_statevalue_seq          misses  2216 missing-tok  5465040 est   48.32 ms ( -9.75%) cohorts better/worse  18/  0
+lru                          misses  2430 missing-tok  6492336 est   53.53 ms ( +0.00%) cohorts better/worse   0/  0
+
+### 3. 14B projection (14B recovery profile, 1,755 MiB = 585 blocks), development cohorts
+files: q14b-dev-2026-09-01, q14b-dev-2026-09-02, q14b-dev-2026-09-03, q14b-dev-2026-09-04
+== tier on: 58 cohorts, 17926 returns, LRU 73.82 ms/return
+belady                       misses  5078 missing-tok 13528784 est   70.69 ms ( -4.24%) cohorts better/worse  58/  0
+live_statevalue_seq          misses  5708 missing-tok 16501024 est   72.24 ms ( -2.15%) cohorts better/worse  58/  0
+statevalue                   misses  6107 missing-tok 18585760 est   73.42 ms ( -0.54%) cohorts better/worse  39/ 19
+lru                          misses  6601 missing-tok 19689152 est   73.82 ms ( +0.00%) cohorts better/worse   0/  0
+== tier off: 58 cohorts, 17926 returns, LRU 357.12 ms/return
+belady                       misses  5078 missing-tok 13528784 est  264.19 ms (-26.02%) cohorts better/worse  58/  0
+live_statevalue_seq          misses  5899 missing-tok 16461232 est  308.22 ms (-13.69%) cohorts better/worse  58/  0
+statevalue                   misses  6575 missing-tok 18366160 est  336.33 ms ( -5.82%) cohorts better/worse  45/ 13
+lru                          misses  6601 missing-tok 19689152 est  357.12 ms ( +0.00%) cohorts better/worse   0/  0
+
+### 3. 14B projection, test_std
+files: q14b-test_std
+== tier on: 6 cohorts, 2231 returns, LRU 74.39 ms/return
+belady                       misses   665 missing-tok  1658384 est   70.90 ms ( -4.70%) cohorts better/worse   6/  0
+live_statevalue_seq          misses   747 missing-tok  1943968 est   72.36 ms ( -2.73%) cohorts better/worse   6/  0
+statevalue                   misses   780 missing-tok  2174512 est   73.09 ms ( -1.75%) cohorts better/worse   5/  1
+lru                          misses   887 missing-tok  2424592 est   74.39 ms ( +0.00%) cohorts better/worse   0/  0
+== tier off: 6 cohorts, 2231 returns, LRU 352.87 ms/return
+belady                       misses   665 missing-tok  1658384 est  260.48 ms (-26.18%) cohorts better/worse   6/  0
+live_statevalue_seq          misses   776 missing-tok  1940176 est  294.10 ms (-16.66%) cohorts better/worse   6/  0
+statevalue                   misses   841 missing-tok  2255872 est  331.87 ms ( -5.95%) cohorts better/worse   6/  0
+lru                          misses   887 missing-tok  2424592 est  352.87 ms ( +0.00%) cohorts better/worse   0/  0
+
+### 3. 14B projection, test_fresh
+files: q14b-test_fresh
+== tier on: 12 cohorts, 4384 returns, LRU 72.08 ms/return
+belady                       misses  1171 missing-tok  2799472 est   69.21 ms ( -3.98%) cohorts better/worse  12/  0
+live_statevalue_seq          misses  1338 missing-tok  3449968 est   70.72 ms ( -1.89%) cohorts better/worse  12/  0
+statevalue                   misses  1474 missing-tok  3979520 est   72.08 ms ( -0.00%) cohorts better/worse   7/  5
+lru                          misses  1543 missing-tok  4067744 est   72.08 ms ( +0.00%) cohorts better/worse   0/  0
+== tier off: 12 cohorts, 4384 returns, LRU 309.00 ms/return
+belady                       misses  1171 missing-tok  2799472 est  231.38 ms (-25.12%) cohorts better/worse  12/  0
+live_statevalue_seq          misses  1407 missing-tok  3430928 est  269.82 ms (-12.68%) cohorts better/worse  12/  0
+statevalue                   misses  1689 missing-tok  4033344 est  305.75 ms ( -1.05%) cohorts better/worse   6/  6
+lru                          misses  1543 missing-tok  4067744 est  309.00 ms ( +0.00%) cohorts better/worse   0/  0

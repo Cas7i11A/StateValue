@@ -1,4 +1,8 @@
-# Whole tool-chain replay: LRU, StateValue and the sequence model
+# Whole tool-chain replay: LRU, horizon forecast and StateValue (the central result)
+
+Names: in code, `statevalue_seq` is StateValue as described in the paper, `statevalue` is the
+horizon-forecast baseline (the same score with P(return within 10 s)), and `belady` is the
+next-request oracle.
 
 The final live test. Earlier replays stopped each session after three requests
 (a prime and two returns). One request in three was therefore a session's
@@ -12,7 +16,7 @@ with a response that calls no tool.
 ## Policies
 
 - `lru`: vLLM's native block order.
-- `statevalue`: the first version, P(return within 10 s | tool, time waited) ×
+- `statevalue`: the horizon-forecast baseline, P(return within 10 s | tool, time waited) ×
   recovery saving per MiB.
 - `statevalue_seq`: the same hook and value per MiB, with the return estimate
   from `statevalue/policies/sequence_model.py`. The model is fitted on Aug 30
@@ -33,7 +37,7 @@ estimated TTFT vs LRU. In parentheses: cohorts better / worse than LRU.
 
 | Policy | Tier on (LRU 25.8 ms) | Tier off (LRU 58.0 ms) |
 |---|---|---|
-| Belady | −3.85% (58/0) | −19.7% (58/0) |
+| Next-request oracle | −3.85% (58/0) | −19.7% (58/0) |
 | `statevalue_seq` | −1.98% (58/0) | −10.5% (58/0) |
 | `statevalue` | −0.45% (36/22) | −4.3% (46/12) |
 | LRU, replies without a tool call evicted first | −0.37% (55/0) | −2.3% (58/0) |
@@ -48,7 +52,7 @@ The test cohorts (Sep 4–5, cohorts 42–44) were screened before the live run:
 |---|---|---|
 | `statevalue_seq` | −2.49%, misses 887 → 743 | −12.3% |
 | `statevalue` | −1.55%, misses 781 | −3.7% |
-| Belady | −4.23% | −19.7% |
+| Next-request oracle | −4.23% | −19.7% |
 
 ## Live results
 
@@ -59,7 +63,7 @@ each arm's live misses equal twice the simulated ones.
 
 | Mean TTFT after a tool call | Sep 4, tier off | Sep 5, tier off | Both days | Paired rounds faster |
 |---|---:|---:|---:|---:|
-| LRU | 64.8 ms | 48.1 ms | 55.0 ms | |
+| LRU | 64.8 ms | 48.0 ms | 55.0 ms | |
 | `statevalue` | −2.3% | −2.5% | −2.4% (53.7 ms) | 10/12 |
 | `statevalue_seq` | **−10.1%** | **−7.8%** | **−8.9%** (50.1 ms) | 12/12 |
 
@@ -85,4 +89,7 @@ effect.
 - `job.sh` / `run.sh`: one Slurm job per day and tier; the commands are in the
   header of `job.sh`. Raw runs are archived as
   `runs/live-policy/chains-*-verified.tar.gz`.
+- `central_result.py [--check]`: regenerates the paper's live table (per-day and pooled change,
+  session-bootstrap interval, paired replays faster, recovery paths, tier-on misses) from the
+  reports; `--tier-off DIR DIR [--tier-on DIR DIR]` reads a rerun instead.
 - `summarize.py REPORT_DIR ...`: compares a report with the offline prediction.

@@ -568,7 +568,7 @@
         "held_out_median_percent": -2.7090762796888823,
         "synthetic_median_percent": 0
       },
-      "StateValue": {
+      "Horizon forecast": {
         "n": 21,
         "median_percent": 1.664540389551239,
         "held_out_median_percent": 1.751037275602374,

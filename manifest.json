@@ -1,0 +1,1626 @@
+{
+ "project": "StateValue: value-based KV retention across agent tool gaps (COMS 6998, Columbia, Fall 2026)",
+ "machines": {
+  "cluster": "Columbia Insomnia, Slurm (account edu; partitions burst for GPU jobs, short for CPU jobs)",
+  "gpu_jobs": "one NVIDIA RTX A6000 (48 GB), 4 CPU cores, 24 GB RAM; 12 cores for the CPU-tier stall check",
+  "cpu_jobs": "block replays and model fits on CPU nodes, 1-12 cores",
+  "os": "Red Hat Enterprise Linux 9.3, CUDA 12.9 at /usr/local/cuda-12.9"
+ },
+ "software": {
+  "python": "3.12.16 (uv venv)",
+  "pinned": {
+   "vllm": "0.30.0+cu129",
+   "torch": "2.13.0+cu129",
+   "flashinfer-python": "0.6.18.post1",
+   "numpy": "2.2.6",
+   "zstandard": "0.25.0",
+   "lmcache": "0.5.5 built from tag v0.5.5, commit 05a013b29da78cf2321b9b46ec5039dde2fb0bb0"
+  },
+  "requirements": "environment/requirements-cu129.txt",
+  "lock_file": "environment/requirements-cu129-working.txt",
+  "figures": "matplotlib (any recent version; installed into a throwaway venv by the job scripts)"
+ },
+ "models": {
+  "Qwen/Qwen2.5-1.5B-Instruct": {
+   "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+   "dtype": "float16",
+   "weights_sha256": "dd924a11b4c220f385b51ffa522daea7c9f3d850e31b162bb5661df483c6d3ee",
+   "fetch": "python environment/fetch_model.py"
+  },
+  "Qwen/Qwen2.5-14B-Instruct": {
+   "revision": "cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8",
+   "dtype": "float16",
+   "use": "recovery-cost profile only"
+  }
+ },
+ "data": {
+  "trace": "harvardMadsys/freeinference_agentic_trace (Hugging Face dataset, CC-BY-4.0), release/2026-08-30_2026-09-05",
+  "calibration_day": "2026-08-30",
+  "splits": {
+   "dev": "Sep 1-3 and Sep 4 cohorts 45+ (58 cohorts, 17,926 returns)",
+   "held_out": "Sep 4-5 cohorts 42-44 (6 cohorts; the live test)",
+   "fresh": "Sep 5 cohorts 45+ (12 cohorts, 4,384 returns)"
+  },
+  "cohort": "16 sessions picked by a hash of their IDs; seeds 42, 43, 44 are the live cohorts",
+  "sample": "data/freeinference/2026-05-17.jsonl.zst (wait-gap analysis)"
+ },
+ "seeds": {
+  "workload_seeds": [
+   42,
+   43,
+   44
+  ],
+  "engine_seed": 42,
+  "bootstrap": "5,000 draws, random.Random(0), sessions resampled (central_result.py, figures)",
+  "decoding": "greedy, exactly 32 output tokens"
+ },
+ "resource_budgets": {
+  "gpu_hours": {
+   "whole_chain_test": 5.3,
+   "ttl_baselines": 1.6,
+   "recompute_runs": 0.8,
+   "14b_profile": 0.4,
+   "total_including_development_and_failed_jobs": 48
+  },
+  "cpu_core_hours": 5.8,
+  "wall_clock": {
+   "whole_chain_test_h": 5.2,
+   "ttl_baseline_run_h": 0.4,
+   "last_screen_batch_min": 2.2
+  },
+  "api_calls": "none; all inference runs locally on vLLM",
+  "project_period": "2026-10-28 to 2026-12-20"
+ },
+ "environment_files": {
+  "environment/requirements-cu129-working.txt": "46917b1c7cd313ec24b43e77e2e10c79af90151a266f8664125ba229937ea435",
+  "environment/requirements-cu129.txt": "c452f913585529d0007eaf1b690980a9ef3462def0565ca4ae5b9d624243cc6b"
+ },
+ "fixed_inputs": {
+  "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+  "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+  "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+  "experiments/recovery_cost_profile_larger/qwen2.5-14b/results.json": "894ff3dc601252f868350d91468d3eb91bdafd29dcbe7cc32cf8f15aa9b27525"
+ },
+ "live_and_profile_results": {
+  "experiments/live_policy_adaptive_ttl/sep04_tier_off": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "fixed_ttl",
+    "adaptive_ttl",
+    "mean_duration",
+    "statevalue",
+    "statevalue_oracle_no_end"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "none",
+   "cpu_budget_bytes": 0,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "9cf89dbfa237a1d7d581a228952ab6cbfd2295620205809a28335963c789051a",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "runs/live-policy/four-logical-02/config.json": "c820b274a139adb7004382d9f31e1fb896f0dc45cd26011a6b7bc5bd64b2969e",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "runs/live-policy/heldout-four-01/config.json": "4ab03807472b373022cf3fab47ffb3844094caff9845e731670269809a95ec2e",
+    "runs/live-policy/heldout-four-01/workloads.json": "c2a47e2966576f6cceca10dfecaf2f0d7442665d69ad4173f19fd50e1eb1ef68"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 2016,
+    "measurement_requests": 1728,
+    "warmup_requests": 288,
+    "returning_requests": 1152,
+    "verified_cpu_logs": 0,
+    "cpu_tier": "none",
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_no_end_scored_allocations": 752,
+    "oracle_no_end_reordered_allocations": 262
+   },
+   "analysis_source_sha256": "9c5e3e540b550954c77e5139b05121262700cc8a733f679189b31f2b6da270d7",
+   "results_sha256": "44a9faad23b340da3c2f6a056d1f19297e95bf78e3e969fa39e53b63bd06b075"
+  },
+  "experiments/live_policy_adaptive_ttl/sep04_tier_on": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "fixed_ttl",
+    "adaptive_ttl",
+    "mean_duration",
+    "statevalue",
+    "statevalue_oracle_no_end"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "lmcache",
+   "cpu_budget_bytes": 4294967296,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "9cf89dbfa237a1d7d581a228952ab6cbfd2295620205809a28335963c789051a",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "runs/live-policy/four-logical-02/config.json": "c820b274a139adb7004382d9f31e1fb896f0dc45cd26011a6b7bc5bd64b2969e",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "runs/live-policy/heldout-four-01/config.json": "4ab03807472b373022cf3fab47ffb3844094caff9845e731670269809a95ec2e",
+    "runs/live-policy/heldout-four-01/workloads.json": "c2a47e2966576f6cceca10dfecaf2f0d7442665d69ad4173f19fd50e1eb1ef68"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 2016,
+    "measurement_requests": 1728,
+    "warmup_requests": 288,
+    "returning_requests": 1152,
+    "verified_cpu_logs": 2016,
+    "cpu_tier": "lmcache",
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_no_end_scored_allocations": 868,
+    "oracle_no_end_reordered_allocations": 260
+   },
+   "analysis_source_sha256": "9c5e3e540b550954c77e5139b05121262700cc8a733f679189b31f2b6da270d7",
+   "results_sha256": "f841f61c105f1e3ce80cb9962450768e2d887fbfcf02ea78aef04a5965084aba"
+  },
+  "experiments/live_policy_adaptive_ttl/sep05_tier_off": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "fixed_ttl",
+    "adaptive_ttl",
+    "mean_duration",
+    "statevalue",
+    "statevalue_oracle_no_end"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "none",
+   "cpu_budget_bytes": 0,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "0941b085ff816eebe5d1f23852944137e6c64055e7d1c3f56bb1d6689ec49e3b",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "runs/live-policy/four-logical-02/config.json": "c820b274a139adb7004382d9f31e1fb896f0dc45cd26011a6b7bc5bd64b2969e",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-05.jsonl.zst": "734c58573334a58e8259f01421bfbfcd51933ac8b6df1980c10a495ed04ec794",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/config.json": "ffbc863fa2b0a6b6f4efd502d411ce23ef76408a5bc8f2efa346e6b72a6eb0ad",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/workloads.json": "7062a7d84dfc26849e1c88a04757a65e9733a652f7d97026b39d41eb39b754f3"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 2016,
+    "measurement_requests": 1728,
+    "warmup_requests": 288,
+    "returning_requests": 1152,
+    "verified_cpu_logs": 0,
+    "cpu_tier": "none",
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_no_end_scored_allocations": 714,
+    "oracle_no_end_reordered_allocations": 260
+   },
+   "analysis_source_sha256": "9c5e3e540b550954c77e5139b05121262700cc8a733f679189b31f2b6da270d7",
+   "results_sha256": "d578e009edcfb993c8afbc85819cf552df38761d658cf54dba2827d02f774e1d"
+  },
+  "experiments/live_policy_adaptive_ttl/sep05_tier_on": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "fixed_ttl",
+    "adaptive_ttl",
+    "mean_duration",
+    "statevalue",
+    "statevalue_oracle_no_end"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "lmcache",
+   "cpu_budget_bytes": 4294967296,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "0941b085ff816eebe5d1f23852944137e6c64055e7d1c3f56bb1d6689ec49e3b",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "runs/live-policy/four-logical-02/config.json": "c820b274a139adb7004382d9f31e1fb896f0dc45cd26011a6b7bc5bd64b2969e",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-05.jsonl.zst": "734c58573334a58e8259f01421bfbfcd51933ac8b6df1980c10a495ed04ec794",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/config.json": "ffbc863fa2b0a6b6f4efd502d411ce23ef76408a5bc8f2efa346e6b72a6eb0ad",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/workloads.json": "7062a7d84dfc26849e1c88a04757a65e9733a652f7d97026b39d41eb39b754f3"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 2016,
+    "measurement_requests": 1728,
+    "warmup_requests": 288,
+    "returning_requests": 1152,
+    "verified_cpu_logs": 2016,
+    "cpu_tier": "lmcache",
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_no_end_scored_allocations": 810,
+    "oracle_no_end_reordered_allocations": 260
+   },
+   "analysis_source_sha256": "9c5e3e540b550954c77e5139b05121262700cc8a733f679189b31f2b6da270d7",
+   "results_sha256": "d53278c7f2cc3f2e35d009990c5ebbd3937f3c0cb7efaa43696de127500bcb4f"
+  },
+  "experiments/live_policy_chains/sep04_tier_off": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_seq"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "none",
+   "cpu_budget_bytes": 0,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": "whole tool chain",
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "b9e5455c7e35ceb4fea35470c8c43b320fb31c346833a7cb8138fca563051165",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810"
+   },
+   "sequence_model": {
+    "fitted_on": "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst",
+    "forms": {
+     "statevalue_seq": [
+      "disc",
+      2.0,
+      1.0
+     ]
+    },
+    "k": 30.0
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 6894,
+    "measurement_requests": 5862,
+    "warmup_requests": 1032,
+    "returning_requests": 5574,
+    "verified_cpu_logs": 0,
+    "cpu_tier": "none",
+    "source_hashes_verified": 53,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0
+   },
+   "analysis_source_sha256": "6ad1ecf749c185f7eea5467303cd07522c4c0eb80056b7cd5339bfff7b236d3c",
+   "results_sha256": "1e9f5ff8647bf82f0399152386f4ff4079bcbddef97b93695518ced70d842117"
+  },
+  "experiments/live_policy_chains/sep04_tier_on": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_seq"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "lmcache",
+   "cpu_budget_bytes": 4294967296,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": "whole tool chain",
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "b9e5455c7e35ceb4fea35470c8c43b320fb31c346833a7cb8138fca563051165",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810"
+   },
+   "sequence_model": {
+    "fitted_on": "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst",
+    "forms": {
+     "statevalue_seq": [
+      "disc",
+      2.0,
+      1.0
+     ]
+    },
+    "k": 30.0
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 6894,
+    "measurement_requests": 5862,
+    "warmup_requests": 1032,
+    "returning_requests": 5574,
+    "verified_cpu_logs": 6894,
+    "cpu_tier": "lmcache",
+    "source_hashes_verified": 53,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0
+   },
+   "analysis_source_sha256": "6ad1ecf749c185f7eea5467303cd07522c4c0eb80056b7cd5339bfff7b236d3c",
+   "results_sha256": "bd1f1da8475f7861bd6d6dc390cca268c3361f0dc6a76f83d00bec288ce4f17a"
+  },
+  "experiments/live_policy_chains/sep05_tier_off": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_seq"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "none",
+   "cpu_budget_bytes": 0,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": "whole tool chain",
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "18b3798f83ff3019f76857d8119fced9143762aca98f6ae6e2696df28f7cc07c",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-05.jsonl.zst": "734c58573334a58e8259f01421bfbfcd51933ac8b6df1980c10a495ed04ec794",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436"
+   },
+   "sequence_model": {
+    "fitted_on": "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst",
+    "forms": {
+     "statevalue_seq": [
+      "disc",
+      2.0,
+      1.0
+     ]
+    },
+    "k": 30.0
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 10263,
+    "measurement_requests": 8100,
+    "warmup_requests": 2163,
+    "returning_requests": 7812,
+    "verified_cpu_logs": 0,
+    "cpu_tier": "none",
+    "source_hashes_verified": 53,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0
+   },
+   "analysis_source_sha256": "6ad1ecf749c185f7eea5467303cd07522c4c0eb80056b7cd5339bfff7b236d3c",
+   "results_sha256": "4d91cf4faccc957d86928c39e599fba3145582cb9fa2d18c89b5eb1e1f3970c3"
+  },
+  "experiments/live_policy_chains/sep05_tier_on": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_seq"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "lmcache",
+   "cpu_budget_bytes": 4294967296,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": "whole tool chain",
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "18b3798f83ff3019f76857d8119fced9143762aca98f6ae6e2696df28f7cc07c",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-05.jsonl.zst": "734c58573334a58e8259f01421bfbfcd51933ac8b6df1980c10a495ed04ec794",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436"
+   },
+   "sequence_model": {
+    "fitted_on": "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst",
+    "forms": {
+     "statevalue_seq": [
+      "disc",
+      2.0,
+      1.0
+     ]
+    },
+    "k": 30.0
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 10263,
+    "measurement_requests": 8100,
+    "warmup_requests": 2163,
+    "returning_requests": 7812,
+    "verified_cpu_logs": 10263,
+    "cpu_tier": "lmcache",
+    "source_hashes_verified": 53,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0
+   },
+   "analysis_source_sha256": "6ad1ecf749c185f7eea5467303cd07522c4c0eb80056b7cd5339bfff7b236d3c",
+   "results_sha256": "00545cee21b6e2a8d3538c2079285787ca773ae10b65606a9a73f6db48550b51"
+  },
+  "experiments/live_policy_oracle/mainline_sep04": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_oracle",
+    "statevalue_oracle_no_end"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "lmcache",
+   "cpu_budget_bytes": 4294967296,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "9cf89dbfa237a1d7d581a228952ab6cbfd2295620205809a28335963c789051a",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "runs/live-policy/heldout-four-01/config.json": "4ab03807472b373022cf3fab47ffb3844094caff9845e731670269809a95ec2e",
+    "runs/live-policy/heldout-four-01/workloads.json": "c2a47e2966576f6cceca10dfecaf2f0d7442665d69ad4173f19fd50e1eb1ef68"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 1344,
+    "measurement_requests": 1152,
+    "warmup_requests": 192,
+    "returning_requests": 768,
+    "verified_cpu_logs": 1344,
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_scored_allocations": 848,
+    "oracle_reordered_allocations": 228,
+    "oracle_no_end_scored_allocations": 868,
+    "oracle_no_end_reordered_allocations": 260
+   },
+   "analysis_source_sha256": "04d7f7994e2d4ba0b41c9e88064ffdefd34814e50eb98943bbcdf0e765e6bdc3",
+   "results_sha256": "491d9ea074fcadba83f20ea08e20be35509c5d315de20cd54c68f45548a281bc"
+  },
+  "experiments/live_policy_oracle/mainline_sep05": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_oracle",
+    "statevalue_oracle_no_end"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "lmcache",
+   "cpu_budget_bytes": 4294967296,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "0941b085ff816eebe5d1f23852944137e6c64055e7d1c3f56bb1d6689ec49e3b",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-05.jsonl.zst": "734c58573334a58e8259f01421bfbfcd51933ac8b6df1980c10a495ed04ec794",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/config.json": "ffbc863fa2b0a6b6f4efd502d411ce23ef76408a5bc8f2efa346e6b72a6eb0ad",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/workloads.json": "7062a7d84dfc26849e1c88a04757a65e9733a652f7d97026b39d41eb39b754f3"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 1344,
+    "measurement_requests": 1152,
+    "warmup_requests": 192,
+    "returning_requests": 768,
+    "verified_cpu_logs": 1344,
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_scored_allocations": 796,
+    "oracle_reordered_allocations": 198,
+    "oracle_no_end_scored_allocations": 810,
+    "oracle_no_end_reordered_allocations": 260
+   },
+   "analysis_source_sha256": "04d7f7994e2d4ba0b41c9e88064ffdefd34814e50eb98943bbcdf0e765e6bdc3",
+   "results_sha256": "9f6ccef09536ffff564a17a9929ec3e1b6737a608fb21e6132003feabaf534e8"
+  },
+  "experiments/live_policy_oracle/noise_sep05": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_oracle_no_end",
+    "statevalue_oracle_eps10",
+    "statevalue_oracle_eps20",
+    "statevalue_oracle_eps30"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "lmcache",
+   "cpu_budget_bytes": 4294967296,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "0941b085ff816eebe5d1f23852944137e6c64055e7d1c3f56bb1d6689ec49e3b",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-05.jsonl.zst": "734c58573334a58e8259f01421bfbfcd51933ac8b6df1980c10a495ed04ec794",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/config.json": "ffbc863fa2b0a6b6f4efd502d411ce23ef76408a5bc8f2efa346e6b72a6eb0ad",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/workloads.json": "7062a7d84dfc26849e1c88a04757a65e9733a652f7d97026b39d41eb39b754f3"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 2016,
+    "measurement_requests": 1728,
+    "warmup_requests": 288,
+    "returning_requests": 1152,
+    "verified_cpu_logs": 2016,
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_no_end_scored_allocations": 810,
+    "oracle_no_end_reordered_allocations": 260,
+    "oracle_eps10_scored_allocations": 814,
+    "oracle_eps10_reordered_allocations": 260,
+    "oracle_eps20_scored_allocations": 810,
+    "oracle_eps20_reordered_allocations": 260,
+    "oracle_eps30_scored_allocations": 828,
+    "oracle_eps30_reordered_allocations": 260
+   },
+   "analysis_source_sha256": "859ee46715b6ffbb7fc03ed720e1febe871ca42ea591a93256f3a09b18110ff9",
+   "results_sha256": "57ad2c8f65aba27706893a734a36327c6be3106721a9f8733ce5cf7970f15bc1"
+  },
+  "experiments/live_policy_oracle/noise_sep05_rep2": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_oracle_no_end",
+    "statevalue_oracle_eps10",
+    "statevalue_oracle_eps20",
+    "statevalue_oracle_eps30"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "lmcache",
+   "cpu_budget_bytes": 4294967296,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "0941b085ff816eebe5d1f23852944137e6c64055e7d1c3f56bb1d6689ec49e3b",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-05.jsonl.zst": "734c58573334a58e8259f01421bfbfcd51933ac8b6df1980c10a495ed04ec794",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/config.json": "ffbc863fa2b0a6b6f4efd502d411ce23ef76408a5bc8f2efa346e6b72a6eb0ad",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/workloads.json": "7062a7d84dfc26849e1c88a04757a65e9733a652f7d97026b39d41eb39b754f3"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 2016,
+    "measurement_requests": 1728,
+    "warmup_requests": 288,
+    "returning_requests": 1152,
+    "verified_cpu_logs": 2016,
+    "cpu_tier": "lmcache",
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_no_end_scored_allocations": 810,
+    "oracle_no_end_reordered_allocations": 260,
+    "oracle_eps10_scored_allocations": 814,
+    "oracle_eps10_reordered_allocations": 260,
+    "oracle_eps20_scored_allocations": 810,
+    "oracle_eps20_reordered_allocations": 260,
+    "oracle_eps30_scored_allocations": 828,
+    "oracle_eps30_reordered_allocations": 260
+   },
+   "analysis_source_sha256": "7953d5ef49e048b224da0218a93ddf9d8ea7274955e33aa3af988157afb0ba26",
+   "results_sha256": "e9f8296682a5483fbfb09f8190473d8f133b0cbc0f4941dedf4a3d2c6d1c9f83"
+  },
+  "experiments/live_policy_oracle/sep05_full": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_oracle"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "lmcache",
+   "cpu_budget_bytes": 4294967296,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "0941b085ff816eebe5d1f23852944137e6c64055e7d1c3f56bb1d6689ec49e3b",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-05.jsonl.zst": "734c58573334a58e8259f01421bfbfcd51933ac8b6df1980c10a495ed04ec794",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/config.json": "ffbc863fa2b0a6b6f4efd502d411ce23ef76408a5bc8f2efa346e6b72a6eb0ad",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/workloads.json": "7062a7d84dfc26849e1c88a04757a65e9733a652f7d97026b39d41eb39b754f3"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 1008,
+    "measurement_requests": 864,
+    "warmup_requests": 144,
+    "returning_requests": 576,
+    "verified_cpu_logs": 1008,
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_scored_allocations": 796,
+    "oracle_reordered_allocations": 198
+   },
+   "analysis_source_sha256": "3ebcff4519199b1836032d99ca2d28900693216b6cd9de936677a6ddffe69a90",
+   "results_sha256": "9b22527551381cdbeea10d7e1255bd70c1ffba933697330c954d86f289eac8b7"
+  },
+  "experiments/live_policy_recompute/sep05": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_oracle_no_end",
+    "statevalue_oracle_eps20",
+    "statevalue_oracle_eps30"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "none",
+   "cpu_budget_bytes": 0,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "0941b085ff816eebe5d1f23852944137e6c64055e7d1c3f56bb1d6689ec49e3b",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-05.jsonl.zst": "734c58573334a58e8259f01421bfbfcd51933ac8b6df1980c10a495ed04ec794",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/config.json": "ffbc863fa2b0a6b6f4efd502d411ce23ef76408a5bc8f2efa346e6b72a6eb0ad",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/workloads.json": "7062a7d84dfc26849e1c88a04757a65e9733a652f7d97026b39d41eb39b754f3"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 1680,
+    "measurement_requests": 1440,
+    "warmup_requests": 240,
+    "returning_requests": 960,
+    "verified_cpu_logs": 0,
+    "cpu_tier": "none",
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_no_end_scored_allocations": 714,
+    "oracle_no_end_reordered_allocations": 260,
+    "oracle_eps20_scored_allocations": 730,
+    "oracle_eps20_reordered_allocations": 260,
+    "oracle_eps30_scored_allocations": 734,
+    "oracle_eps30_reordered_allocations": 258
+   },
+   "analysis_source_sha256": "7953d5ef49e048b224da0218a93ddf9d8ea7274955e33aa3af988157afb0ba26",
+   "results_sha256": "d13907151c0e00dfe598629bed66c1da839d11d541422e58fd1e7b8fb215df76"
+  },
+  "experiments/live_policy_recompute/sep05_rep2": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "lru",
+    "statevalue",
+    "statevalue_oracle_no_end",
+    "statevalue_oracle_eps20",
+    "statevalue_oracle_eps30"
+   ],
+   "reference_policy": "lru",
+   "cpu_cache_mode": "none",
+   "cpu_budget_bytes": 0,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "0941b085ff816eebe5d1f23852944137e6c64055e7d1c3f56bb1d6689ec49e3b",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-05.jsonl.zst": "734c58573334a58e8259f01421bfbfcd51933ac8b6df1980c10a495ed04ec794",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-08-30.jsonl.zst": "ed887579fc11e6c983a3b23cd40b8e4688b9209cccfa7c9d2130208c1f81b4cd",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-01.jsonl.zst": "e73649253f159ae41cd5ebb10bf09927268e84342fc2f5a7378c66568b99e566",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-02.jsonl.zst": "977771949e102613f028d8ea5d9623dab8bbff8c1da33b03a21e84bea2bb9e08",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-03.jsonl.zst": "237eae0d607724ebddf1e28bb72465df7853aaeebaf4438f0c391acee2c56810",
+    "freeinference_trace/release/2026-08-30_2026-09-05/traces/2026-09-04.jsonl.zst": "ec7396e4ba225bd677a7bab1aa11e96f426c5cb14ff6f3c214a6bf3b50fa5436",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/config.json": "ffbc863fa2b0a6b6f4efd502d411ce23ef76408a5bc8f2efa346e6b72a6eb0ad",
+    "runs/live-policy/marginal-window256-sep05-20261210-111135-a1/workloads.json": "7062a7d84dfc26849e1c88a04757a65e9733a652f7d97026b39d41eb39b754f3"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 1680,
+    "measurement_requests": 1440,
+    "warmup_requests": 240,
+    "returning_requests": 960,
+    "verified_cpu_logs": 0,
+    "cpu_tier": "none",
+    "source_hashes_verified": 50,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0,
+    "oracle_no_end_scored_allocations": 714,
+    "oracle_no_end_reordered_allocations": 260,
+    "oracle_eps20_scored_allocations": 730,
+    "oracle_eps20_reordered_allocations": 260,
+    "oracle_eps30_scored_allocations": 734,
+    "oracle_eps30_reordered_allocations": 258
+   },
+   "analysis_source_sha256": "7953d5ef49e048b224da0218a93ddf9d8ea7274955e33aa3af988157afb0ba26",
+   "results_sha256": "7e1d4a06f22dcb7bfe53e3c157771380274da181cd1843d3ec89549426c50da8"
+  },
+  "experiments/live_policy_size_ablation": {
+   "kind": "live_gpu_interleaved_policy_comparison",
+   "policies": [
+    "statevalue",
+    "statevalue_no_size"
+   ],
+   "reference_policy": "statevalue",
+   "cpu_cache_mode": "lmcache",
+   "cpu_budget_bytes": 4294967296,
+   "gpu_kv_bytes": 268435456,
+   "actual_blocks": 585,
+   "usable_gpu_capacity_tokens": 9344,
+   "output_tokens": 32,
+   "dtype": "half",
+   "seed": 42,
+   "workload_seeds": [
+    42,
+    43,
+    44
+   ],
+   "repeats": 3,
+   "excluded_warmup_rounds": 1,
+   "measurement_pairs_per_workload": 2,
+   "sessions_per_workload": 16,
+   "requests_per_session": 3,
+   "arm_order": "counterbalanced",
+   "policy_clock": "logical",
+   "inference_mode": "vLLM synchronous in-process engine; eager execution; one request at a time",
+   "gpu": "NVIDIA RTX A6000",
+   "torch": "2.13.0+cu129",
+   "workload_sha256": "3e3353db9ece9b53ad7d2e165523cd97402e6fc0f04e7ed3ed2f39bcbb1e2799",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "inputs_sha256": {
+    "/insomnia001/home/bx2244/statevalue/StateValue/runs/plans/native-lru-probe-v2.json": "8b16fb08e7732c4cd46255e7a7832be0ecdf2d0795e142319377fe9ff4c28d4f",
+    "runs/live-policy/four-logical-02/fitted-return-model.json": "5870ea11e37efd77782bbf4325969e168707da184640cf169b30e793bf8ba393",
+    "/insomnia001/home/bx2244/statevalue/StateValue/experiments/recovery_cost_profile/results.json": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f"
+   },
+   "validation": {
+    "passed": true,
+    "completed_requests": 672,
+    "measurement_requests": 576,
+    "warmup_requests": 96,
+    "returning_requests": 384,
+    "verified_cpu_logs": 672,
+    "source_hashes_verified": 46,
+    "functional_checks_passed": false,
+    "zero_preemptions": true,
+    "exact_token_accounting": true,
+    "paired_inputs_verified": true,
+    "measurement_jit_warning_lines": 0
+   },
+   "analysis_source_sha256": "d765589e6ebf65e224c1789b6ec9c15108532b20e153f5d5afaa122a4e57b95a",
+   "results_sha256": "f737bf9e14a389274684f3f0a319e74e2c6f966e2507aab85da4bc5792d376bf"
+  },
+  "experiments/recovery_cost_profile": {
+   "kind": "recovery_cost_profile",
+   "gpu_kv_bytes": 268435456,
+   "actual_gpu_capacity_tokens": 9360,
+   "cpu_cache_bytes": 4294967296,
+   "samples_per_condition": 10,
+   "warmups_per_condition": 2,
+   "versions": {
+    "torch": "2.13.0+cu129",
+    "vllm": "0.30.0+cu129",
+    "lmcache": "0.5.5",
+    "flashinfer-python": "0.6.18.post1"
+   },
+   "started": "2026-11-06T04:45:58.759835+00:00",
+   "finished": "2026-11-06T04:56:31.283348+00:00",
+   "profile_inputs_sha256": "bcc516aebf12bb42b24871a3d00a741312fe23ca6521c18a5032cf5148d969ec",
+   "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "dtype": "half"
+   },
+   "analysis_source_sha256": "f7a045d3435ac22c229a9bf90a28b2615d8d698a2461ee241527f4085ce7ef74",
+   "results_sha256": "a2c1dae255ffa11286b377ff34a583586f2d7959f74c7999a0a967c05552425f"
+  },
+  "experiments/recovery_cost_profile_larger/qwen2.5-14b": {
+   "kind": "recovery_cost_profile",
+   "gpu_kv_bytes": 1840250880,
+   "actual_gpu_capacity_tokens": 9360,
+   "cpu_cache_bytes": 4294967296,
+   "samples_per_condition": 10,
+   "warmups_per_condition": 2,
+   "versions": {
+    "torch": "2.13.0+cu129",
+    "vllm": "0.30.0+cu129",
+    "lmcache": "0.5.5",
+    "flashinfer-python": "0.6.18.post1"
+   },
+   "started": "2026-12-11T07:26:52.847659+00:00",
+   "finished": "2026-12-11T07:47:31.511175+00:00",
+   "profile_inputs_sha256": "bcc516aebf12bb42b24871a3d00a741312fe23ca6521c18a5032cf5148d969ec",
+   "model": {
+    "name": "Qwen/Qwen2.5-14B-Instruct",
+    "revision": "cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8",
+    "dtype": "half"
+   },
+   "analysis_source_sha256": "b4a4c0375eb2cc39fa17c74c623bbc2bb75c775cb512d1ac7311a18be210dce3",
+   "results_sha256": "894ff3dc601252f868350d91468d3eb91bdafd29dcbe7cc32cf8f15aa9b27525"
+  },
+  "experiments/wait_gap_profile": {
+   "kind": "observed_tool_related_gap_profile",
+   "source_dataset": "harvardMadsys/freeinference_agentic_trace",
+   "sources": [
+    {
+     "path": "data/freeinference/2026-05-17.jsonl.zst",
+     "sha256": "f768c3a44d6c7eb02340adcb7bceaf5a451e20dc568d7a96d69f78bfb70e09a8"
+    }
+   ],
+   "bootstrap": {
+    "unit": "source session",
+    "draws": 1000,
+    "seed": 42,
+    "interval": "percentile 2.5\u201397.5%; exploratory"
+   },
+   "analysis_source_sha256": "7a9fc8f41bf0796f724e2fa55bfabef4d3e30e7586e112cef703c70fc03678a1",
+   "results_sha256": "76ef3d9254800a150552b053b3f1ca6760f74a4677c8bd6f4703eea96e3980c6"
+  }
+ },
+ "block_replay_results": {
+  "command": "python -m experiments.policy_iteration.screen OUT.json SPLIT --chains [options] (see experiments/policy_iteration/README.md); deterministic, no seeds beyond the cohorts",
+  "files": {
+   "experiments/policy_iteration/results/extra/baselines-dev-2026-09-01.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "baselines",
+    "day": "2026-09-01",
+    "costs": "results.json",
+    "rows": 256,
+    "sha256": "50e09a93d3156217400f1620bbb17d67cf4fd0eedb6215fcd30ff467b957c3b8"
+   },
+   "experiments/policy_iteration/results/extra/baselines-dev-2026-09-02.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "baselines",
+    "day": "2026-09-02",
+    "costs": "results.json",
+    "rows": 240,
+    "sha256": "3b5c98219e2bf6d5f7a53ea207c7179bce42edeff8dc3d50406ee0e0c13e912a"
+   },
+   "experiments/policy_iteration/results/extra/baselines-dev-2026-09-03.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "baselines",
+    "day": "2026-09-03",
+    "costs": "results.json",
+    "rows": 192,
+    "sha256": "b6d90c67ffa1fef588dc8acb7f6faf161e51aec592aec6b6e92e4ca7c450953c"
+   },
+   "experiments/policy_iteration/results/extra/baselines-dev-2026-09-04.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "baselines",
+    "day": "2026-09-04",
+    "costs": "results.json",
+    "rows": 240,
+    "sha256": "697d3d4298ef47aaeda930f54cfd8f9fb4a632aa55d1e7c0bff881ab89071b93"
+   },
+   "experiments/policy_iteration/results/extra/baselines-test_fresh.json": {
+    "split": "test_fresh",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "baselines",
+    "day": null,
+    "costs": "results.json",
+    "rows": 192,
+    "sha256": "aa50400224c54d94e4b7f70fa996eed9ab25b6f16dd785364c9ff6b7b722b838"
+   },
+   "experiments/policy_iteration/results/extra/baselines-test_std.json": {
+    "split": "test_std",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "baselines",
+    "day": null,
+    "costs": "results.json",
+    "rows": 96,
+    "sha256": "6d13c055c8f263b0607296455a8c183efde452555b2f62fa89c83ec12ff20730"
+   },
+   "experiments/policy_iteration/results/extra/calib-2026-08-30-test_fresh.json": {
+    "split": "test_fresh",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "candidates",
+    "day": null,
+    "costs": "results.json",
+    "rows": 48,
+    "sha256": "ee67278f667238ee218e831903d1218129689e6d7c1d152c1ed4734b96bb47bf"
+   },
+   "experiments/policy_iteration/results/extra/calib-2026-08-30-test_std.json": {
+    "split": "test_std",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "candidates",
+    "day": null,
+    "costs": "results.json",
+    "rows": 24,
+    "sha256": "aab0378ef49c34b117d41dd1b464d637b61a841d2430d3034d7c6d74bdfb48f5"
+   },
+   "experiments/policy_iteration/results/extra/calib-2026-09-01-test_fresh.json": {
+    "split": "test_fresh",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "candidates",
+    "day": null,
+    "costs": "results.json",
+    "rows": 48,
+    "sha256": "3857866e94cd467f17ae9555aee14962b620167fe671378092a6ddc7493df2bf"
+   },
+   "experiments/policy_iteration/results/extra/calib-2026-09-01-test_std.json": {
+    "split": "test_std",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "candidates",
+    "day": null,
+    "costs": "results.json",
+    "rows": 24,
+    "sha256": "584bc4e2b659972358abc1063590a20462c3fb47d0de2f757429e416b11ac1cd"
+   },
+   "experiments/policy_iteration/results/extra/calib-2026-09-02-test_fresh.json": {
+    "split": "test_fresh",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "candidates",
+    "day": null,
+    "costs": "results.json",
+    "rows": 48,
+    "sha256": "cfe44e3dad9a5493734106ceae9abc0dd78ace0f152b9b07118908c74f320dbe"
+   },
+   "experiments/policy_iteration/results/extra/calib-2026-09-02-test_std.json": {
+    "split": "test_std",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "candidates",
+    "day": null,
+    "costs": "results.json",
+    "rows": 24,
+    "sha256": "ef073c4b603bd1cdf3d04b4b9e8d9711b307af3c37ba44331b169915727d0563"
+   },
+   "experiments/policy_iteration/results/extra/calib-2026-09-03-test_fresh.json": {
+    "split": "test_fresh",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "candidates",
+    "day": null,
+    "costs": "results.json",
+    "rows": 48,
+    "sha256": "f0bb64048eec95134e8f319a4c4769651fffaa76f18e500dac247c391bf2d7a4"
+   },
+   "experiments/policy_iteration/results/extra/calib-2026-09-03-test_std.json": {
+    "split": "test_std",
+    "chains": true,
+    "gpu_mib": 256,
+    "set": "candidates",
+    "day": null,
+    "costs": "results.json",
+    "rows": 24,
+    "sha256": "b14c7d62b0b990f1ddcf533ab22e4784a1ee8b3b89df948dd689fb267524eccd"
+   },
+   "experiments/policy_iteration/results/extra/q14b-dev-2026-09-01.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 1755,
+    "set": "candidates",
+    "day": "2026-09-01",
+    "costs": "results.json",
+    "rows": 128,
+    "sha256": "29548d5df0fa4260a5da54f612f50b37fe5393626503c84ff5c004f39f2b9712"
+   },
+   "experiments/policy_iteration/results/extra/q14b-dev-2026-09-02.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 1755,
+    "set": "candidates",
+    "day": "2026-09-02",
+    "costs": "results.json",
+    "rows": 120,
+    "sha256": "f44f6fa40588686891db24ec33ef1628ccff8669863d3254b774526a7bda0458"
+   },
+   "experiments/policy_iteration/results/extra/q14b-dev-2026-09-03.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 1755,
+    "set": "candidates",
+    "day": "2026-09-03",
+    "costs": "results.json",
+    "rows": 96,
+    "sha256": "bf6ac8d68db1c36a7633c12e1ed5852c12f617d1d07e0fd6ad685f5e964f85b6"
+   },
+   "experiments/policy_iteration/results/extra/q14b-dev-2026-09-04.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 1755,
+    "set": "candidates",
+    "day": "2026-09-04",
+    "costs": "results.json",
+    "rows": 120,
+    "sha256": "d11dc24d6f7f94ba5d3ca1fd8181fa1174afe1b203b7c3b4411394479c5baa4b"
+   },
+   "experiments/policy_iteration/results/extra/q14b-test_fresh.json": {
+    "split": "test_fresh",
+    "chains": true,
+    "gpu_mib": 1755,
+    "set": "candidates",
+    "day": null,
+    "costs": "results.json",
+    "rows": 96,
+    "sha256": "6ce09b9bd2d5639a1ea58882e0f4a9e0edb6575fc049630e0949159a2cc67ce9"
+   },
+   "experiments/policy_iteration/results/extra/q14b-test_std.json": {
+    "split": "test_std",
+    "chains": true,
+    "gpu_mib": 1755,
+    "set": "candidates",
+    "day": null,
+    "costs": "results.json",
+    "rows": 48,
+    "sha256": "5e6bb1ed50f8dd82f4218500829f278af94ef7b0cdda646f22a1ebf332285b97"
+   },
+   "experiments/policy_iteration/results/screen-3step-seq-dev.json": {
+    "split": "dev",
+    "chains": false,
+    "gpu_mib": 256,
+    "set": null,
+    "day": null,
+    "rows": 464,
+    "sha256": "bd54aa394b38179c7477a1d88b5f4d23058d2dbbb66c791351fc2ebcea86bfdf"
+   },
+   "experiments/policy_iteration/results/screen-3step-seq-test_std.json": {
+    "split": "test_std",
+    "chains": false,
+    "gpu_mib": 256,
+    "set": null,
+    "day": null,
+    "rows": 48,
+    "sha256": "e8d502e9c840b5aafc5e4fef6274adc873d91cf5e11cd91216560f4a4886de98"
+   },
+   "experiments/policy_iteration/results/screen-chain-dev-1024mib.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 1024,
+    "set": null,
+    "day": null,
+    "rows": 464,
+    "sha256": "64ca8d46cd7ec7a8dff95197a2f871bb782123e21def0fdc62a7ad187097bf23"
+   },
+   "experiments/policy_iteration/results/screen-chain-dev-128mib.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 128,
+    "set": null,
+    "day": null,
+    "rows": 464,
+    "sha256": "6a31bcd5a3b5c79c5fde219a1610d5a2dd95961aed88b81747c13297e848855c"
+   },
+   "experiments/policy_iteration/results/screen-chain-dev-512mib.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": 512,
+    "set": null,
+    "day": null,
+    "rows": 464,
+    "sha256": "f7ad011e0e4344c266f847af8e2c41cb68c76053a4968290f652f9093a45e018"
+   },
+   "experiments/policy_iteration/results/screen-chain-dev-ablation.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": null,
+    "set": null,
+    "day": null,
+    "rows": 1160,
+    "sha256": "f38340fd26a14e7b87d7027eaa64a1f183826144408d2872db787b040686fa03"
+   },
+   "experiments/policy_iteration/results/screen-chain-dev-v1.json": {
+    "split": "dev",
+    "chains": true,
+    "gpu_mib": null,
+    "set": null,
+    "day": null,
+    "rows": 3944,
+    "sha256": "fe1739f135014baf2ac203b7eadcc77bb447e03b9736cb7f07999b90fff2b0c6"
+   },
+   "experiments/policy_iteration/results/screen-chain-test_fresh.json": {
+    "split": "test_fresh",
+    "chains": true,
+    "gpu_mib": null,
+    "set": null,
+    "day": null,
+    "rows": 168,
+    "sha256": "927a169cd56e916f325fd57cc341eb23de47d262d80800aa0ca5dcd45e8dcc89"
+   },
+   "experiments/policy_iteration/results/screen-chain-test_std.json": {
+    "split": "test_std",
+    "chains": true,
+    "gpu_mib": null,
+    "set": null,
+    "day": null,
+    "rows": 84,
+    "sha256": "3d342f16adaeef2a4fdb0312503fcc2ded161cae9312490d880e90e682a85bc6"
+   },
+   "experiments/policy_iteration/results/screen-dev-v2.json": {
+    "split": "dev",
+    "chains": null,
+    "gpu_mib": null,
+    "set": null,
+    "day": null,
+    "rows": 3828,
+    "sha256": "11f1f72afd1363a6a8e651ff423375b70fe5d21eef229b74b2eb9a5e96d7caaa"
+   }
+  }
+ }
+}

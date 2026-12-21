@@ -3,8 +3,9 @@
     python figures/make_figures.py   # from the repository root, with Matplotlib
 
 Writes fig_gaps, fig_costs, fig_policies, fig_information and fig_tier (.svg and .pdf) plus figures_data.json
-next to this file. fig_policies reads policy_comparisons.csv: the mean return TTFT of every first-version live
-replay at 256 MiB that measured LRU in the same run (43 comparisons; the per-run reports are in the Git
+next to this file. fig_policies reads policy_comparisons.csv: the mean return TTFT of every live
+replay at 256 MiB that measured LRU in the same run (43 comparisons; "Horizon forecast" is the policy
+`statevalue`; the per-run reports are in the Git
 history). Every other number comes from the experiment outputs in experiments/.
 """
 import csv
@@ -28,7 +29,7 @@ ROWS = [  # (label, policies drawn in this row, colour)
     ("Fixed TTL", ("fixed_ttl",), GREY),
     ("Adaptive TTL", ("adaptive_ttl",), GREY),
     ("Mean-duration", ("mean_duration",), GREY),
-    ("StateValue", ("statevalue",), ORANGE),
+    ("Horizon forecast", ("statevalue",), ORANGE),
     ("Known returns", ("statevalue_oracle", "statevalue_oracle_no_end"), TEAL),
 ]
 
@@ -185,7 +186,7 @@ def information():
                     xytext=(dx, dy), ha=ha, fontsize=20, color=TEAL)
     fitted = core["statevalue"]
     ax.plot(fitted["auc"], fitted["restores_avoided"], "D", ms=13, color=ORANGE, zorder=3)
-    ax.annotate("fitted p", (fitted["auc"], fitted["restores_avoided"]), textcoords="offset points",
+    ax.annotate("horizon forecast", (fitted["auc"], fitted["restores_avoided"]), textcoords="offset points",
                 xytext=(14, -4), fontsize=20, color=ORANGE, fontweight="bold", va="center")
     ax.text(1.02, 0.6, "LRU", color=BODY, fontsize=20, ha="right", va="bottom")
     ax.set_xlim(0.6, 1.03)
@@ -204,7 +205,7 @@ TIER_RUNS = {"on": [EXP / "live_policy_oracle/noise_sep05/requests.csv", EXP / "
              "off": [EXP / "live_policy_recompute/sep05/requests.csv", EXP / "live_policy_recompute/sep05_rep2/requests.csv"]}
 TIER_LABELS = {"on": ["Sep 5, CPU tier", "Sep 5 rep2, CPU tier"], "off": ["Sep 5, recompute", "Sep 5 rep2, recompute"]}
 TIER_ROWS = [("statevalue_oracle_no_end", "Known returns"), ("statevalue_oracle_eps20", "20% labels flipped"),
-             ("statevalue_oracle_eps30", "30% labels flipped"), ("statevalue", "Fitted StateValue")]
+             ("statevalue_oracle_eps30", "30% labels flipped"), ("statevalue", "Horizon forecast")]
 
 
 def paired_saving(paths, policy):
